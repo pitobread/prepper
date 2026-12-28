@@ -76,8 +76,8 @@ static void infopanel(GuiState *ui)
     if (!r->flags.empty()) {
         ImGui::Text("Rating    "); ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Text, ui_sev_color(r->flag_severity));
-        const char *band = r->flag_severity < 0.34 ? "low"
-                         : r->flag_severity < 0.67 ? "medium" : "high";
+        const char *band = r->flag_severity < 0.70 ? "low"
+                         : r->flag_severity < 0.85 ? "medium" : "high";
         ImGui::Text("%d%% (%s)", (int)(r->flag_severity * 100.0 + 0.5), band);
         ImGui::PopStyleColor();
     }
