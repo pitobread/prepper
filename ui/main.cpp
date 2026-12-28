@@ -14,6 +14,7 @@
 #include "state.h"
 #include "db.h"
 #include "worker.h"
+#include "player.h"
 #include "renderer.h"
 
 void gui_screen_library(GuiState *ui);
@@ -22,6 +23,7 @@ void gui_screen_loudness(GuiState *ui);
 
 static GuiState g_ui;
 static GuiRenderer g_ren;
+static GuiPlayer g_player;
 static bool g_quit = false;
 static int g_w = 1280, g_h = 800;
 
@@ -137,6 +139,61 @@ static void titlebar()
     ImGui::Dummy(ImVec2(0, h));
 }
 
+/* cyanbox-style deck strip: loaded track, readouts, transport, position. */
+static void deck()
+{
+    float h = PX(g_ui.scale, 64);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, ImVec2(p.x + ImGui::GetContentRegionAvail().x, p.y + h), UI_PANEL);
+
+    const LibRow *r = (g_ui.selection >= 0 && g_ui.selection < (int)g_ui.rows.size())
+                      ? &g_ui.rows[g_ui.selection] : nullptr;
+    float x = p.x + PX(g_ui.scale, 12);
+    /* Disc icon. */
+    ImVec2 c(p.x + PX(g_ui.scale, 34), p.y + h * 0.5f);
+    dl->AddCircle(c, PX(g_ui.scale, 16), UI_FAINT, 0, 2.0f);
+    dl->AddCircleFilled(c, PX(g_ui.scale, 4), UI_ACCENT);
+
+    x = p.x + PX(g_ui.scale, 60);
+    if (!g_player.path.empty()) {
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 10)), UI_TEXT, g_player.path.c_str());
+        char sub[128];
+        snprintf(sub, sizeof(sub), "%.1fs  @ %d Hz", g_player.pos, g_player.rate);
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 34)), UI_DIM, sub);
+    } else if (r) {
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 10)), UI_TEXT, r->path.c_str());
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 34)), UI_DIM, "double-click or press Play");
+    } else {
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 10)), UI_DIM, "No track loaded");
+        dl->AddText(ImVec2(x, p.y + PX(g_ui.scale, 34)), UI_FAINT,
+                    "Scan a root or add files to populate the browser");
+    }
+
+    /* Right-hand readouts: LUFS / BPM / peak / drift. */
+    float rx = p.x + ImGui::GetContentRegionAvail().x - PX(g_ui.scale, 300);
+    struct { const char *k; char v[32]; } ro[4];
+    snprintf(ro[0].v, sizeof(ro[0].v), r && r->has_lufs ? "%.1f" : "-", r && r->has_lufs ? r->integrated_lufs : 0.0);
+    snprintf(ro[1].v, sizeof(ro[1].v), r && r->has_drift ? "%.1f" : "-", r && r->has_drift ? r->bpm : 0.0);
+    snprintf(ro[2].v, sizeof(ro[2].v), r && r->has_lufs ? "%.1f" : "-", r && r->has_lufs ? r->true_peak_dbtp : 0.0);
+    snprintf(ro[3].v, sizeof(ro[3].v), r && r->has_drift ? "%+.1f" : "-", r && r->has_drift ? r->drift_bpm_total : 0.0);
+    const char *keys[4] = { "LUFS", "BPM", "PEAK", "DRIFT" };
+    for (int i = 0; i < 4; i++) {
+        float kx = rx + PX(g_ui.scale, 70) * i;
+        dl->AddText(ImVec2(kx, p.y + PX(g_ui.scale, 10)), UI_FAINT, keys[i]);
+        dl->AddText(ImVec2(kx, p.y + PX(g_ui.scale, 30)), UI_TEXT, ro[i].v);
+    }
+
+    /* Transport buttons. */
+    float bw = PX(g_ui.scale, 60);
+    ImGui::SetCursorScreenPos(ImVec2(p.x + ImGui::GetContentRegionAvail().x - bw - PX(g_ui.scale, 12), p.y + PX(g_ui.scale, 20)));
+    if (ImGui::Button(g_player.playing ? "Stop" : "Play", ImVec2(bw, 0))) {
+        if (g_player.path.empty() && r) gui_player_load(&g_player, r->path.c_str());
+        gui_player_toggle(&g_player);
+    }
+    ImGui::Dummy(ImVec2(0, h));
+}
+
 static void statusbar()
 {
     float h = PX(g_ui.scale, 20);
@@ -209,6 +266,7 @@ int main(int argc, char **argv)
             }
         }
         gui_worker_poll(&g_ui);
+        gui_player_tick(&g_player);
 
         int w, h;
         gui_renderer_size(&g_ren, &w, &h);
@@ -238,6 +296,7 @@ int main(int argc, char **argv)
                      ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus);
 
         titlebar();
+        deck();
         /* Screen tabs. */
         static const char *tabs[SCREEN_COUNT] = { "Library", "Forensics", "Loudness" };
         ImGui::BeginTabBar("##tabs");
@@ -260,6 +319,7 @@ int main(int argc, char **argv)
     }
 
     gui_worker().stop();
+    gui_player_close(&g_player);
     gui_db_close();
     ImGui_ImplVulkan_Shutdown();
     ImGui_ImplSDL3_Shutdown();

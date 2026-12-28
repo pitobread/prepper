@@ -36,6 +36,7 @@ gui_sources = files(
     'screen_library.cpp',
     'screen_forensics.cpp',
     'screen_loudness.cpp',
+    'player.cpp',
 )
 
 prepper_gui = executable('prepper-gui',

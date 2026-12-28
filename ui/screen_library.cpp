@@ -1,6 +1,7 @@
-/* Library / Cache Browser: the filterable table backed by file_cache +
- * flag + lufs_target + drift. Density and chrome mirror cyanbox's browser
- * (custom-drawn rows, alternating background, monospace numerics). */
+/* Library / Cache Browser, laid out like cyanbox's browser: a left sidebar of
+ * categories, a centre track table with a search box, and a right INFO panel
+ * for the selected row. Density and chrome mirror cyanbox (custom rows,
+ * alternating background, monospace numerics). */
 #include "state.h"
 #include "theme.h"
 #include "db.h"
@@ -17,19 +18,74 @@ static const char *fmt_size(int64_t b, char *buf, size_t n)
     return buf;
 }
 
+/* Does a row belong to the active sidebar category? */
+static bool in_category(const LibRow &r, int cat)
+{
+    switch (cat) {
+    case 1: return r.flag_severity > 0.6;                 /* suspect */
+    case 2: return r.flags.find("clip") != std::string::npos;
+    case 3: return r.has_drift;
+    case 4: return r.has_lufs;
+    default: return true;
+    }
+}
+
+static void sidebar(GuiState *ui)
+{
+    ImGui::BeginChild("##side", ImVec2(170, 0), true);
+    struct { const char *label; int cat; } items[] = {
+        { "Collection", 0 }, { "Suspect", 1 }, { "Clipped", 2 },
+        { "Drift", 3 }, { "LUFS", 4 },
+    };
+    for (auto &it : items) {
+        bool sel = (ui->category == it.cat);
+        if (sel) ImGui::PushStyleColor(ImGuiCol_Header, UI_BUTTON_HOT);
+        if (ImGui::Selectable(it.label, sel)) ui->category = it.cat;
+        if (sel) ImGui::PopStyleColor();
+    }
+    ImGui::EndChild();
+}
+
+static void infopanel(GuiState *ui)
+{
+    ImGui::BeginChild("##info", ImVec2(240, 0), true);
+    ImGui::PushStyleColor(ImGuiCol_Text, UI_DIM);
+    ImGui::TextUnformatted("INFO");
+    ImGui::PopStyleColor();
+    ImGui::Separator();
+    const LibRow *r = (ui->selection >= 0 && ui->selection < (int)ui->rows.size())
+                      ? &ui->rows[ui->selection] : nullptr;
+    if (!r) { ImGui::TextDisabled("Select a track."); ImGui::EndChild(); return; }
+    char sb[32];
+    ImGui::TextWrapped("%s", r->path.c_str());
+    ImGui::Separator();
+    ImGui::Text("Size      %s", fmt_size(r->size, sb, sizeof(sb)));
+    if (r->has_lufs) {
+        ImGui::Text("Integrated %.2f LUFS", r->integrated_lufs);
+        ImGui::Text("LRA       %.1f LU", r->lra);
+        ImGui::Text("True peak %.2f dBTP", r->true_peak_dbtp);
+        ImGui::Text("Gain      %+.2f dB", r->gain_db);
+    } else ImGui::TextDisabled("No loudness cached.");
+    if (r->has_drift) {
+        ImGui::Text("BPM       %.2f", r->bpm);
+        ImGui::Text("Drift     %+.2f BPM", r->drift_bpm_total);
+        ImGui::Text("Wow/Flut  %.1f / %.1f c", r->wow_cents, r->flutter_cents);
+        ImGui::Text("Verdict   %s", r->verdict.empty() ? "-" : r->verdict.c_str());
+    } else ImGui::TextDisabled("No drift cached.");
+    ImGui::Text("Flags     %s", r->flags.empty() ? "-" : r->flags.c_str());
+    ImGui::Text("Cache     %s", (r->has_decode || r->has_lufs) ? "hit" : "miss");
+    ImGui::EndChild();
+}
+
 void gui_screen_library(GuiState *ui)
 {
-    ImGui::PushStyleColor(ImGuiCol_Text, UI_DIM);
-    ImGui::TextUnformatted("Library / Cache");
-    ImGui::PopStyleColor();
+    /* Search box across the top of the browser, cyanbox-style. */
+    ImGui::SetNextItemWidth(-1);
+    gui_input_text("##search", "Search (Ctrl+F)", ui->filter);
 
-    /* Filter box + scan controls, cyanbox toolbar density. */
-    bool filter_changed = gui_input_text("##filter", "filter path...",
-                                         ui->filter,
-                                         ImGui::GetContentRegionAvail().x * 0.4f);
-    ImGui::SameLine();
-    gui_input_text("root##scan", nullptr, ui->scan_root,
-                   ImGui::GetContentRegionAvail().x * 0.3f);
+    /* Scan / add toolbar. */
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.35f);
+    gui_input_text("root##scan", nullptr, ui->scan_root);
     ImGui::SameLine();
     if (ui->job.active) {
         if (ImGui::Button("Cancel")) gui_worker_cancel(ui);
@@ -50,15 +106,12 @@ void gui_screen_library(GuiState *ui)
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
                                 ui->sort_descending, &ui->rows);
         } else {
-            ui->show_add = !ui->show_add;   /* no native picker: inline box */
+            ui->show_add = !ui->show_add;
         }
     }
-    (void)filter_changed;
-
-    /* Add-files row: paste a path and audit it into the cache. */
     if (ui->show_add) {
-        gui_input_text("path##add", nullptr, ui->add_path,
-                       ImGui::GetContentRegionAvail().x * 0.6f);
+        ImGui::SameLine();
+        gui_input_text("path##add", nullptr, ui->add_path, 240);
         ImGui::SameLine();
         if (ImGui::Button("Add")) {
             gui_add_file(ui, ui->add_path);
@@ -66,12 +119,18 @@ void gui_screen_library(GuiState *ui)
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
                                 ui->sort_descending, &ui->rows);
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) ui->show_add = false;
     }
 
-    ImGui::BeginChild("##libtable", ImVec2(0, 0), true,
-                      ImGuiWindowFlags_NoScrollbar);
+    ImGui::BeginChild("##browser", ImVec2(0, 0), false);
+
+    sidebar(ui);
+    ImGui::SameLine();
+
+    infopanel(ui);
+    ImGui::SameLine();
+
+    /* Centre table. */
+    ImGui::BeginChild("##libtable", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar);
     ImGui::Columns(7, "libcols", false);
     ImGui::TextDisabled("%s", "Path"); ImGui::NextColumn();
     ImGui::TextDisabled("%s", "Size"); ImGui::NextColumn();
@@ -84,6 +143,7 @@ void gui_screen_library(GuiState *ui)
 
     for (int i = 0; i < (int)ui->rows.size(); ++i) {
         const LibRow &r = ui->rows[i];
+        if (!in_category(r, ui->category)) continue;
         bool sel = (i == ui->selection);
         ImGui::PushID(i);
         if (ImGui::Selectable("##row", sel,
@@ -97,18 +157,17 @@ void gui_screen_library(GuiState *ui)
         char sb[32]; ImGui::TextUnformatted(fmt_size(r.size, sb, sizeof(sb))); ImGui::NextColumn();
         char mb[32]; snprintf(mb, sizeof(mb), "%lld", (long long)(r.mtime_ns / 1000000000));
         ImGui::TextUnformatted(mb); ImGui::NextColumn();
-        /* Flags column: colour by severity. */
         ImU32 fc = r.flags.empty() ? UI_FAINT
                  : (r.flag_severity > 0.6 ? UI_RED : UI_ACCENT);
         ImGui::PushStyleColor(ImGuiCol_Text, fc);
         ImGui::TextUnformatted(r.flags.empty() ? "-" : r.flags.c_str());
         ImGui::PopStyleColor(); ImGui::NextColumn();
         char lb[32];
-        if (r.has_lufs) snprintf(lb, sizeof(lb), "%+.1f dB", r.gain_db);
+        if (r.has_lufs) snprintf(lb, sizeof(lb), "%+.1f", r.gain_db);
         else snprintf(lb, sizeof(lb), "-");
         ImGui::TextUnformatted(lb); ImGui::NextColumn();
         char db[48];
-        if (r.has_drift) snprintf(db, sizeof(db), "%s %+.1f", r.verdict.c_str(), r.drift_bpm_total);
+        if (r.has_drift) snprintf(db, sizeof(db), "%+.1f", r.drift_bpm_total);
         else snprintf(db, sizeof(db), "-");
         ImGui::TextUnformatted(db); ImGui::NextColumn();
         ImGui::PushStyleColor(ImGuiCol_Text, ui->cache_hit && i == ui->selection ? UI_PLAY : UI_FAINT);
@@ -117,5 +176,7 @@ void gui_screen_library(GuiState *ui)
         ImGui::PopID();
     }
     ImGui::Columns(1);
+    ImGui::EndChild();
+
     ImGui::EndChild();
 }

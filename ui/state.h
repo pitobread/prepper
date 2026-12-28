@@ -59,6 +59,7 @@ struct GuiState {
     bool sort_descending = false;
     int selection = -1;           /* index into rows */
     bool cache_hit = true;        /* indicator for the selected row */
+    int category = 0;             /* sidebar filter: 0 All,1 Suspect,2 Clipped,3 Drift,4 LUFS */
 
     /* Forensics inspector */
     std::string inspect_path;     /* file shown in the waveform view */
