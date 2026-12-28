@@ -103,9 +103,9 @@ bool GuiWorker::start(GuiState *ui, const std::string &root)
     }
 
     /* Reap the pool once every worker has finished (reaper is not in ths). */
-    auto workers = ths;   /* copy of the worker handles */
+    auto workers = std::make_shared<std::vector<std::thread>>(std::move(ths));
     std::thread([this, ui, workers]() {
-        for (auto &t : workers) if (t.joinable()) t.join();
+        for (auto &t : *workers) if (t.joinable()) t.join();
         std::lock_guard<std::mutex> g(mtx);
         ui->job.active = false;
         ui->job.progress = 1.0;
