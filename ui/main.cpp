@@ -154,7 +154,7 @@ int main(int argc, char **argv)
     }
     SDL_Window *win = SDL_CreateWindow("prepper", g_w, g_h,
                                        SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN |
-                                       SDL_WINDOW_RESIZABLE);
+                                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_DROPFILE);
     if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
 
     IMGUI_CHECKVERSION();
@@ -173,6 +173,11 @@ int main(int argc, char **argv)
     const char *dbp = getenv("PREPPER_DB");
     g_ui.db_path = dbp ? dbp : "~/.local/share/prepper/prepper.db";
     g_ui.beats_backend = gui_beats_backend();
+    /* Prefill the scan root so "Scan root" works out of the box. */
+    if (g_ui.scan_root.empty()) {
+        const char *home = getenv("HOME");
+        g_ui.scan_root = home ? home : ".";
+    }
     std::string err;
     if (!gui_db_open(g_ui.db_path.c_str(), &err))
         g_ui.status = "db open failed: " + err;
@@ -185,6 +190,13 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&e)) {
             ImGui_ImplSDL3_ProcessEvent(&e);
             if (e.type == SDL_EVENT_QUIT) g_quit = true;
+            if (e.type == SDL_EVENT_DROP_FILE || e.type == SDL_EVENT_DROP_BEGIN) {
+                /* Drop a folder to point the scan root at it. */
+                if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) {
+                    g_ui.scan_root = e.drop.data;
+                    SDL_free(e.drop.data);
+                }
+            }
         }
         gui_worker_poll(&g_ui);
 
@@ -206,6 +218,15 @@ int main(int argc, char **argv)
 
         if (!gui_renderer_begin(&g_ren)) continue;
 
+        /* One borderless main window filling the viewport (cyanbox chrome). */
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(ImGui::GetMainViewport()->Size);
+        ImGui::Begin("##main", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar |
+                     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoCollapse |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus);
+
         titlebar();
         /* Screen tabs. */
         static const char *tabs[SCREEN_COUNT] = { "Library", "Forensics", "Loudness" };
@@ -224,6 +245,7 @@ int main(int argc, char **argv)
         }
         statusbar();
 
+        ImGui::End();
         gui_renderer_end(&g_ren);
     }
 
