@@ -79,6 +79,23 @@ static void infopanel(GuiState *ui)
 
 void gui_screen_library(GuiState *ui)
 {
+    /* Live-refresh the table while a scan runs so results appear as files are
+     * audited, and once more when the batch finishes. */
+    static double next_refresh = 0.0;
+    static bool was_running = false;
+    bool running = gui_worker().running;
+    double now = ImGui::GetTime();
+    if (running && now >= next_refresh) {
+        next_refresh = now + 0.25;
+        gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                            ui->sort_descending, &ui->rows);
+    }
+    if (was_running && !running) {
+        gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                            ui->sort_descending, &ui->rows);
+    }
+    was_running = running;
+
     /* Search box across the top of the browser, cyanbox-style. */
     ImGui::SetNextItemWidth(-1);
     gui_input_text("##search", "Search (Ctrl+F)", ui->filter);
