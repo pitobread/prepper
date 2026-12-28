@@ -115,7 +115,13 @@ void gui_screen_library(GuiState *ui)
      * audited, and once more when the batch finishes. */
     static double next_refresh = 0.0;
     static bool was_running = false;
+    static bool loaded = false;
     bool running = gui_worker().running;
+    if (!loaded && !running) {
+        loaded = true;
+        gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                            ui->sort_descending, &ui->rows);
+    }
     double now = ImGui::GetTime();
     if (running && now >= next_refresh) {
         next_refresh = now + 0.25;
@@ -176,6 +182,7 @@ void gui_screen_library(GuiState *ui)
     float reserve = PX(ui->scale, 24);
     ImGui::BeginChild("##browser", ImVec2(0, ImGui::GetContentRegionAvail().y - reserve), false);
     float bh = ImGui::GetContentRegionAvail().y;
+    if (bh <= 0) bh = 400.0f;   /* fallback so the table never collapses */
 
     sidebar(ui);
     ImGui::SameLine();
