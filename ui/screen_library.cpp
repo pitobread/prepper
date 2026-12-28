@@ -10,6 +10,16 @@
 #include <cstdio>
 #include <string>
 
+/* Track name: basename without extension (full path stays in the info panel). */
+static std::string track_name(const std::string &path)
+{
+    size_t slash = path.rfind('/');
+    std::string base = (slash == std::string::npos) ? path : path.substr(slash + 1);
+    size_t dot = base.rfind('.');
+    if (dot != std::string::npos && dot > 0) base.erase(dot);
+    return base;
+}
+
 static const char *fmt_size(int64_t b, char *buf, size_t n)
 {
     if (b >= (1 << 20)) snprintf(buf, n, "%.1fM", b / 1048576.0);
@@ -168,7 +178,7 @@ void gui_screen_library(GuiState *ui)
                       ImVec2(0, bh));
     /* header index -> db sort_column (0 path,1 size,2 mtime,3 lufs,4 drift,5 flags) */
     static const int k_sort_map[7] = { 0, 1, 2, 5, 3, 4, -1 };
-    ImGui::TableSetupColumn("Path", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 0.5f);
+    ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 0.5f);
     ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 70.0f);
     ImGui::TableSetupColumn("Modified", ImGuiTableColumnFlags_WidthFixed, 90.0f);
     ImGui::TableSetupColumn("Flags", ImGuiTableColumnFlags_WidthFixed, 90.0f);
@@ -198,7 +208,8 @@ void gui_screen_library(GuiState *ui)
         if (sel) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
         ImGui::TableSetColumnIndex(0);
         ImGui::PushID(i);
-        if (ImGui::Selectable("##row", sel)) {
+        std::string name = track_name(r.path);
+        if (ImGui::Selectable(name.c_str(), sel)) {
             ui->selection = i;
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
