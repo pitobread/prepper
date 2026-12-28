@@ -242,7 +242,7 @@ void gui_screen_library(GuiState *ui)
     for (int i = 0; i < (int)ui->rows.size(); ++i) {
         const LibRow &r = ui->rows[i];
         if (!in_category(r, ui->category)) continue;
-        bool sel = (i == ui->selection);
+        bool sel = (r.id == ui->sel_id);
         bool in_multi = false;
         for (int m : ui->multi) if (m == r.id) { in_multi = true; break; }
         ImGui::TableNextRow();
@@ -254,6 +254,7 @@ void gui_screen_library(GuiState *ui)
         if (ImGui::Selectable(name.c_str(), sel || in_multi)) {
             const ImGuiIO &io = ImGui::GetIO();
             ui->inspect_path = r.path;
+            ui->sel_id = r.id;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
             if (io.KeyCtrl) {
                 auto it = std::find(ui->multi.begin(), ui->multi.end(), r.id);

@@ -63,6 +63,7 @@ struct GuiState {
     int sort_column = 0;
     bool sort_descending = false;
     int selection = -1;           /* index into rows */
+    int64_t sel_id = -1;          /* stable selected file id (survives reload) */
     std::vector<int> multi;       /* Ctrl/Shift-selected row ids for batch ops */
     int anchor = -1;              /* Shift-range anchor row index */
     int ctx_id = -1;              /* row id the open context menu targets */

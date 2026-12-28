@@ -150,8 +150,11 @@ static void deck()
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(p, ImVec2(p.x + ImGui::GetContentRegionAvail().x, p.y + h), UI_PANEL);
 
-    const LibRow *r = (g_ui.selection >= 0 && g_ui.selection < (int)g_ui.rows.size())
-                      ? &g_ui.rows[g_ui.selection] : nullptr;
+    /* Resolve the deck track by stable id so a live reload that inserts rows
+     * above doesn't shift the selection onto another track. */
+    const LibRow *r = nullptr;
+    for (const LibRow &row : g_ui.rows)
+        if (row.id == g_ui.sel_id) { r = &row; break; }
     /* The deck follows the selection: load a newly selected track so the
      * strip never stays stuck on the previously played file. */
     if (r && r->path != g_player.path)
