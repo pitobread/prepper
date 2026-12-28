@@ -99,6 +99,14 @@ void gui_screen_library(GuiState *ui)
         if (ImGui::Button("Scan root")) gui_worker_scan(ui);
     }
     ImGui::SameLine();
+    if (ImGui::Button("Add folder...")) {
+        std::string dir = gui_browse_dir("Add folder");
+        if (!dir.empty()) {
+            ui->scan_root = dir;
+            gui_worker_scan(ui);
+        }
+    }
+    ImGui::SameLine();
     if (ImGui::Button("Add files...")) {
         std::string picked = gui_browse_file("Add audio file");
         if (!picked.empty()) {

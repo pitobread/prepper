@@ -39,5 +39,7 @@ std::string gui_add_file(GuiState *ui, const std::string &path);
 /* Open the desktop's native file picker (zenity/kdialog); returns the chosen
  * path or "" if cancelled/unavailable. */
 std::string gui_browse_file(const char *title);
+/* Open the desktop's native folder picker; returns the chosen dir or "". */
+std::string gui_browse_dir(const char *title);
 
 #endif /* PREPPER_GUI_WORKER_H */
