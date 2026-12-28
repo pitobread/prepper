@@ -56,8 +56,8 @@ bool gui_renderer_create(GuiRenderer *r, SDL_Window *win, const char *title)
     dci.enabledExtensionCount = 1;
     dci.ppEnabledExtensionNames = &dev_ext;
     if (vkCreateDevice(r->phys, &dci, nullptr, &r->device) != VK_SUCCESS) return false;
-    VkResult qr = vkGetDeviceQueue(r->device, r->queue_family, 0, &r->queue);
-    if (qr != VK_SUCCESS || r->queue == VK_NULL_HANDLE) {
+    vkGetDeviceQueue(r->device, r->queue_family, 0, &r->queue);
+    if (r->queue == VK_NULL_HANDLE) {
         fprintf(stderr, "[vulkan] no queue for family %u\n", r->queue_family);
         return false;
     }
