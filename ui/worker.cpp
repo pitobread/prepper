@@ -3,6 +3,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <chrono>
+#include <memory>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <vector>
