@@ -129,10 +129,8 @@ int pp_cache_open(PPCache **out, const char *path)
     };
     for (int mi = 0; mig[mi]; mi++)
         sqlite3_exec(c->db, mig[mi], NULL, NULL, NULL); /* no-op if exists */
-    /* Drop stale clip/hot flags written before the sv:2 scoring rules. */
-    sqlite3_exec(c->db,
-        "DELETE FROM flag WHERE kind IN ('clip','hot')"
-        " AND evidence_json NOT LIKE '%\"sv\":2%';", NULL, NULL, NULL);
+    /* Clip/hot flags are upserted on re-audit (UNIQUE(file_id,kind)), so no
+     * purge here: existing tags survive until their file is rescanned. */
     *out = c;
     return 0;
 }
