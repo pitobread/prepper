@@ -7,13 +7,15 @@
 #include <string>
 #include <vector>
 
+struct SDL_AudioStream;
+
 struct GuiPlayer {
     std::string path;
     std::vector<float> samples;   /* mono, decoded */
     int rate = 0;
     double pos = 0.0;             /* seconds into the track */
     bool playing = false;
-    unsigned device = 0;          /* SDL_AudioDeviceID */
+    SDL_AudioStream *stream = nullptr;
     double started = 0.0;         /* performance counter at play start */
 };
 

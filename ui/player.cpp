@@ -32,27 +32,27 @@ bool gui_player_load(GuiPlayer *p, const char *path)
 void gui_player_play(GuiPlayer *p)
 {
     if (p->samples.empty()) return;
-    if (!p->device) {
+    if (!p->stream) {
         SDL_AudioSpec want = {};
-        want.format = SDL_AUDIO_F32NE;
+        want.format = SDL_AUDIO_F32LE;
         want.channels = 1;
         want.freq = p->rate;
-        p->device = SDL_OpenAudioDevice(nullptr, false, &want, nullptr, 0);
-        if (!p->device) { fprintf(stderr, "audio: %s\n", SDL_GetError()); return; }
+        p->stream = SDL_OpenAudioDeviceStream(0, &want, nullptr, nullptr);
+        if (!p->stream) { fprintf(stderr, "audio: %s\n", SDL_GetError()); return; }
     }
-    SDL_ClearAudioDevice(p->device);
-    SDL_QueueAudio(p->device, p->samples.data(),
-                   (Uint32)(p->samples.size() * sizeof(float)));
-    SDL_PauseAudioDevice(p->device, false);
+    SDL_ClearAudioStream(p->stream);
+    SDL_PutAudioStreamData(p->stream, p->samples.data(),
+                           (int)(p->samples.size() * sizeof(float)));
+    SDL_PauseAudioStreamDevice(p->stream, false);
     p->playing = true;
     p->started = now_sec() - p->pos;
 }
 
 void gui_player_stop(GuiPlayer *p)
 {
-    if (p->device) {
-        SDL_PauseAudioDevice(p->device, true);
-        SDL_ClearAudioDevice(p->device);
+    if (p->stream) {
+        SDL_PauseAudioStreamDevice(p->stream, true);
+        SDL_ClearAudioStream(p->stream);
     }
     p->playing = false;
 }
@@ -69,7 +69,7 @@ void gui_player_seek(GuiPlayer *p, double sec)
     double dur = p->rate ? (double)p->samples.size() / p->rate : 0;
     if (sec > dur) sec = dur;
     p->pos = sec;
-    if (p->playing) gui_player_play(p);   /* restart queue from new pos */
+    if (p->playing) gui_player_play(p);
 }
 
 void gui_player_tick(GuiPlayer *p)
@@ -82,7 +82,7 @@ void gui_player_tick(GuiPlayer *p)
 
 void gui_player_close(GuiPlayer *p)
 {
-    if (p->device) { SDL_CloseAudioDevice(p->device); p->device = 0; }
+    if (p->stream) { SDL_DestroyAudioStream(p->stream); p->stream = nullptr; }
     p->playing = false;
     p->samples.clear();
     p->pos = 0.0;
