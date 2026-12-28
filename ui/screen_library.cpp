@@ -169,8 +169,6 @@ void gui_screen_library(GuiState *ui)
     /* Leave the bottom strip free for the pinned status bar. */
     float reserve = PX(ui->scale, 24);
     ImGui::BeginChild("##browser", ImVec2(0, ImGui::GetContentRegionAvail().y - reserve), false);
-    float bx = ImGui::GetCursorScreenPos().x;
-    float by = ImGui::GetCursorScreenPos().y;
     float bh = ImGui::GetContentRegionAvail().y;
 
     sidebar(ui);
@@ -182,14 +180,15 @@ void gui_screen_library(GuiState *ui)
     /* Centre table: resizable columns, click a header to sort. */
     ImGui::BeginTable("##libtable", 7,
                       ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg |
-                      ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoKeepColumnsVisible,
+                      ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoKeepColumnsVisible |
+                      ImGuiTableFlags_NoBordersInBody,
                       ImVec2(0, bh));
     /* header index -> db sort_column (0 path,1 size,2 mtime,3 lufs,4 drift,5 flags) */
     static const int k_sort_map[7] = { 0, 1, 2, 5, 3, 4, -1 };
     ImGui::TableSetupColumn("Track", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 0.5f);
     ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 70.0f);
     ImGui::TableSetupColumn("Modified", ImGuiTableColumnFlags_WidthFixed, 90.0f);
-    ImGui::TableSetupColumn("Flags", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+    ImGui::TableSetupColumn("Flags", ImGuiTableColumnFlags_WidthFixed, 130.0f);
     ImGui::TableSetupColumn("LUFS", ImGuiTableColumnFlags_WidthFixed, 70.0f);
     ImGui::TableSetupColumn("Drift", ImGuiTableColumnFlags_WidthFixed, 70.0f);
     ImGui::TableSetupColumn("Cache", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort, 60.0f);
@@ -269,12 +268,6 @@ void gui_screen_library(GuiState *ui)
         ImGui::PopID();
     }
     ImGui::EndTable();
-
-    /* Thin column separators instead of framed child windows. */
-    ImU32 line = ImGui::GetColorU32(ImGuiCol_Border);
-    ImGui::GetWindowDrawList()->AddLine(ImVec2(bx + 170, by), ImVec2(bx + 170, by + bh), line, 1.0f);
-    ImGui::GetWindowDrawList()->AddLine(ImVec2(bx + ImGui::GetContentRegionAvail().x - 240, by),
-                                        ImVec2(bx + ImGui::GetContentRegionAvail().x - 240, by + bh), line, 1.0f);
 
     ImGui::EndChild();
 }
