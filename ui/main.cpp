@@ -238,7 +238,7 @@ int main(int argc, char **argv)
     (void)argc; (void)argv;
     /* Silence the ffmpeg decoder's per-file stderr spam during scans. */
     av_log_set_level(8); /* AV_LOG_FATAL */
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
