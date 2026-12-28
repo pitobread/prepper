@@ -1,0 +1,10 @@
+option('beats-backend',
+    type: 'combo',
+    choices: [ 'stub', 'cyanbox' ],
+    value: 'stub',
+    description: 'Beat-grid provider: stub (standalone) or cyanbox (links cb_analysis + beatthis).')
+
+option('cyanbox-path',
+    type: 'string',
+    value: '../cyanbox',
+    description: 'Path to the cyanbox tree when beats-backend=cyanbox.')
