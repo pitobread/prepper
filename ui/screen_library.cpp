@@ -123,7 +123,9 @@ void gui_screen_library(GuiState *ui)
         }
     }
 
-    ImGui::BeginChild("##browser", ImVec2(0, 0), false);
+    /* Leave the bottom strip free for the pinned status bar. */
+    float reserve = PX(ui->scale, 24);
+    ImGui::BeginChild("##browser", ImVec2(0, ImGui::GetContentRegionAvail().y - reserve), false);
 
     sidebar(ui);
     ImGui::SameLine();
