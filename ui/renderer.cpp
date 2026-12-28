@@ -43,12 +43,24 @@ bool gui_renderer_create(GuiRenderer *r, SDL_Window *win, const char *title)
     r->queue_family = ImGui_ImplVulkanH_SelectQueueFamilyIndex(r->phys);
 
     const char *dev_ext = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    float priority = 0.0f;
+    VkDeviceQueueCreateInfo qci = {};
+    qci.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    qci.queueFamilyIndex = r->queue_family;
+    qci.queueCount = 1;
+    qci.pQueuePriorities = &priority;
     VkDeviceCreateInfo dci = {};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    dci.queueCreateInfoCount = 1;
+    dci.pQueueCreateInfos = &qci;
     dci.enabledExtensionCount = 1;
     dci.ppEnabledExtensionNames = &dev_ext;
     if (vkCreateDevice(r->phys, &dci, nullptr, &r->device) != VK_SUCCESS) return false;
-    vkGetDeviceQueue(r->device, r->queue_family, 0, &r->queue);
+    VkResult qr = vkGetDeviceQueue(r->device, r->queue_family, 0, &r->queue);
+    if (qr != VK_SUCCESS || r->queue == VK_NULL_HANDLE) {
+        fprintf(stderr, "[vulkan] no queue for family %u\n", r->queue_family);
+        return false;
+    }
 
     int w = 0, h = 0;
     SDL_GetWindowSize(win, &w, &h);
