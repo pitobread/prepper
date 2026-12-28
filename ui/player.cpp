@@ -43,7 +43,7 @@ void gui_player_play(GuiPlayer *p)
     SDL_ClearAudioStream(p->stream);
     SDL_PutAudioStreamData(p->stream, p->samples.data(),
                            (int)(p->samples.size() * sizeof(float)));
-    SDL_PauseAudioStreamDevice(p->stream, false);
+    SDL_ResumeAudioStreamDevice(p->stream);
     p->playing = true;
     p->started = now_sec() - p->pos;
 }
@@ -51,7 +51,7 @@ void gui_player_play(GuiPlayer *p)
 void gui_player_stop(GuiPlayer *p)
 {
     if (p->stream) {
-        SDL_PauseAudioStreamDevice(p->stream, true);
+        SDL_PauseAudioStreamDevice(p->stream);
         SDL_ClearAudioStream(p->stream);
     }
     p->playing = false;
