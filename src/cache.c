@@ -259,6 +259,21 @@ int pp_cache_flag(PPCache *c, const PPFileKey *key, const char *kind,
     return r == SQLITE_DONE ? 0 : PP_ERROR(EIO);
 }
 
+int pp_cache_flag_clear(PPCache *c, const PPFileKey *key, const char *kind)
+{
+    if (!c || !key || !kind) return PP_ERROR(EINVAL);
+    int64_t id = row_id(c, key);
+    if (id <= 0) return 0;
+    sqlite3_stmt *st = NULL;
+    sqlite3_prepare_v2(c->db, "DELETE FROM flag WHERE file_id=? AND kind=?;",
+                       -1, &st, NULL);
+    sqlite3_bind_int64(st, 1, id);
+    sqlite3_bind_text(st, 2, kind, -1, SQLITE_TRANSIENT);
+    int r = sqlite3_step(st);
+    sqlite3_finalize(st);
+    return r == SQLITE_DONE ? 0 : PP_ERROR(EIO);
+}
+
 int pp_cache_lufs(PPCache *c, const PPFileKey *key, const PPLoudnessResult *l,
                   const char *rendered_path)
 {

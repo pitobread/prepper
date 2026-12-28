@@ -51,6 +51,9 @@ int pp_cache_store(PPCache *c, const PPFileKey *key, const char *module, const c
 int pp_cache_flag(PPCache *c, const PPFileKey *key, const char *kind,
                   double severity, const char *evidence_json);
 
+/* Remove a queryable flag for a file (used when a re-audit no longer flags). */
+int pp_cache_flag_clear(PPCache *c, const PPFileKey *key, const char *kind);
+
 /* Record LUFS targets and drift metrics for a file. */
 int pp_cache_lufs(PPCache *c, const PPFileKey *key, const PPLoudnessResult *l,
                   const char *rendered_path);

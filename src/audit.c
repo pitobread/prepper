@@ -143,6 +143,8 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
         if (report->have_detect && report->detect.upscale_suspect)
             pp_cache_flag(cache, &report->key, "upscale", report->detect.severity,
                           report->detect.note);
+        else
+            pp_cache_flag_clear(cache, &report->key, "upscale");
         if (report->have_clip) {
             /* Gated clip rating: no base offset. Severity stays 0 unless the
              * hard-clip ratio or HF crunch crosses a minimum; then edge snap,
@@ -168,6 +170,8 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
                          c->hard_ratio, c->edge_jump_p95, c->hf_clip_delta_db,
                          c->asymmetry, cr);
                 pp_cache_flag(cache, &report->key, "clip", cr, j);
+            } else {
+                pp_cache_flag_clear(cache, &report->key, "clip");
             }
             /* Hot/limited badge: ceiling plateaus but no hard clip. */
             if (c->limited) {
@@ -175,6 +179,8 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
                 snprintf(j, sizeof(j), "{\"sv\":2,\"ceil\":%lld}",
                          (long long)c->ceiling_samples);
                 pp_cache_flag(cache, &report->key, "hot", 0.2, j);
+            } else {
+                pp_cache_flag_clear(cache, &report->key, "hot");
             }
         }
     }
