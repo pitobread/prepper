@@ -157,7 +157,9 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
                 cr += PP_MIN(0.1, c->asymmetry * 0.1);
             }
             cr = PP_CLAMP(cr, 0.0, 1.0);
-            if (c->clip_runs > 0) {
+            /* Only flag 'clip' when the gated rating is nonzero; a flat run
+             * that never crosses the gate is covered by 'hot' below. */
+            if (cr > 0.0) {
                 char j[200];
                 snprintf(j, sizeof(j),
                          "{\"sv\":2,\"runs\":%lld,\"samples\":%lld,\"hr\":%.4f,"
