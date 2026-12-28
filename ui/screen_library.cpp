@@ -50,8 +50,12 @@ static void sidebar(GuiState *ui)
     };
     for (auto &it : items) {
         bool sel = (ui->category == it.cat);
+        int n = 0;
+        for (const LibRow &r : ui->rows) if (in_category(r, it.cat)) n++;
+        char label[64];
+        snprintf(label, sizeof(label), "%s (%d)", it.label, n);
         if (sel) ImGui::PushStyleColor(ImGuiCol_Header, UI_BUTTON_HOT);
-        if (ImGui::Selectable(it.label, sel)) ui->category = it.cat;
+        if (ImGui::Selectable(label, sel)) ui->category = it.cat;
         if (sel) ImGui::PopStyleColor();
     }
     ImGui::EndChild();
