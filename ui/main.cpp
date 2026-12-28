@@ -196,15 +196,33 @@ static void deck()
 
 static void statusbar()
 {
-    float h = PX(g_ui.scale, 20);
+    float h = PX(g_ui.scale, 22);
     ImVec2 p = ImGui::GetCursorScreenPos();
+    float W = ImGui::GetContentRegionAvail().x;
     ImDrawList *dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, ImVec2(p.x + ImGui::GetContentRegionAvail().x, p.y + h), UI_PANEL);
-    char buf[256];
-    snprintf(buf, sizeof(buf), "%s   |   db %s   |   beats %s%s",
-             g_ui.status.c_str(), g_ui.db_path.c_str(), g_ui.beats_backend.c_str(),
+    dl->AddRectFilled(p, ImVec2(p.x + W, p.y + h), UI_PANEL);
+    float ty = p.y + (h - ImGui::GetTextLineHeight()) * 0.5f;
+
+    /* Right side: db + beats backend diagnostics. */
+    char right[160];
+    snprintf(right, sizeof(right), "db %s  |  beats %s%s",
+             g_ui.db_path.c_str(), g_ui.beats_backend.c_str(),
              g_ui.beats_backend_offline ? " (offline)" : "");
-    dl->AddText(ImVec2(p.x + PX(g_ui.scale, 8), p.y + PX(g_ui.scale, 3)), UI_DIM, buf);
+    float rw = ImGui::CalcTextSize(right).x;
+    dl->AddText(ImVec2(p.x + W - rw - PX(g_ui.scale, 8), ty), UI_FAINT, right);
+
+    /* Left side: the running task with a progress bar, or the last message. */
+    if (g_ui.job.active) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "scanning  %d/%d  %s",
+                 g_ui.job.done, g_ui.job.total, g_ui.job.current.c_str());
+        dl->AddText(ImVec2(p.x + PX(g_ui.scale, 8), ty), UI_TEXT, buf);
+        /* Progress bar along the bottom edge of the status strip. */
+        float bw = W * (float)g_ui.job.progress;
+        dl->AddRectFilled(ImVec2(p.x, p.y + h - 2), ImVec2(p.x + bw, p.y + h), UI_ACCENT);
+    } else if (!g_ui.status.empty()) {
+        dl->AddText(ImVec2(p.x + PX(g_ui.scale, 8), ty), UI_DIM, g_ui.status.c_str());
+    }
 }
 
 int main(int argc, char **argv)

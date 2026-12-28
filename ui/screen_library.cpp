@@ -89,12 +89,6 @@ void gui_screen_library(GuiState *ui)
     ImGui::SameLine();
     if (ui->job.active) {
         if (ImGui::Button("Cancel")) gui_worker_cancel(ui);
-        ImGui::SameLine();
-        char prog[64];
-        snprintf(prog, sizeof(prog), "%d/%d", ui->job.done, ui->job.total);
-        ImGui::TextUnformatted(prog);
-        ImGui::SameLine();
-        ImGui::ProgressBar(ui->job.progress, ImVec2(120, 0), ui->job.current.c_str());
     } else {
         if (ImGui::Button("Scan root")) gui_worker_scan(ui);
     }
