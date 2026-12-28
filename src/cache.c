@@ -95,7 +95,9 @@ static const char *SCHEMA =
     " file_id INTEGER PRIMARY KEY REFERENCES file_cache(id) ON DELETE CASCADE,"
     " bpm REAL, bpm_detrended REAL, drift_bpm_total REAL,"
     " wow_cents REAL, flutter_cents REAL, periodic_r2 REAL,"
-    " intentional_shifts INTEGER, phase_error_beats REAL, verdict TEXT);"
+    " intentional_shifts INTEGER, phase_error_beats REAL, verdict TEXT,"
+    " max_abs_dev_pct REAL, window_phase_err REAL, dip_depth_pct REAL,"
+    " breakdown_dip INTEGER);"
     "CREATE TABLE IF NOT EXISTS scan_session("
     " id INTEGER PRIMARY KEY, root TEXT, started_at INTEGER,"
     " finished_at INTEGER, files INTEGER, errors INTEGER);";
@@ -117,6 +119,16 @@ int pp_cache_open(PPCache **out, const char *path)
         sqlite3_free(err); sqlite3_close(c->db); free(c->path); free(c);
         return PP_ERROR(EIO);
     }
+    /* Migrate drift table: add excursion columns if missing. */
+    static const char *mig[] = {
+        "ALTER TABLE drift ADD COLUMN max_abs_dev_pct REAL;",
+        "ALTER TABLE drift ADD COLUMN window_phase_err REAL;",
+        "ALTER TABLE drift ADD COLUMN dip_depth_pct REAL;",
+        "ALTER TABLE drift ADD COLUMN breakdown_dip INTEGER;",
+        NULL
+    };
+    for (int mi = 0; mig[mi]; mi++)
+        sqlite3_exec(c->db, mig[mi], NULL, NULL, NULL); /* no-op if exists */
     /* Drop stale clip/hot flags written before the sv:2 scoring rules. */
     sqlite3_exec(c->db,
         "DELETE FROM flag WHERE kind IN ('clip','hot')"
@@ -287,13 +299,16 @@ int pp_cache_drift(PPCache *c, const PPFileKey *key, const PPDriftResult *d)
     sqlite3_stmt *st = NULL;
     sqlite3_prepare_v2(c->db,
         "INSERT INTO drift(file_id,bpm,bpm_detrended,drift_bpm_total,wow_cents,"
-        "flutter_cents,periodic_r2,intentional_shifts,phase_error_beats,verdict)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?)"
+        "flutter_cents,periodic_r2,intentional_shifts,phase_error_beats,verdict,"
+        "max_abs_dev_pct,window_phase_err,dip_depth_pct,breakdown_dip)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         " ON CONFLICT(file_id) DO UPDATE SET bpm=excluded.bpm,"
         " bpm_detrended=excluded.bpm_detrended, drift_bpm_total=excluded.drift_bpm_total,"
         " wow_cents=excluded.wow_cents, flutter_cents=excluded.flutter_cents,"
         " periodic_r2=excluded.periodic_r2, intentional_shifts=excluded.intentional_shifts,"
-        " phase_error_beats=excluded.phase_error_beats, verdict=excluded.verdict;",
+        " phase_error_beats=excluded.phase_error_beats, verdict=excluded.verdict,"
+        " max_abs_dev_pct=excluded.max_abs_dev_pct, window_phase_err=excluded.window_phase_err,"
+        " dip_depth_pct=excluded.dip_depth_pct, breakdown_dip=excluded.breakdown_dip;",
         -1, &st, NULL);
     sqlite3_bind_int64(st, 1, id);
     sqlite3_bind_double(st, 2, d->bpm);
@@ -305,6 +320,10 @@ int pp_cache_drift(PPCache *c, const PPFileKey *key, const PPDriftResult *d)
     sqlite3_bind_int(st, 8, d->intentional_shifts);
     sqlite3_bind_double(st, 9, d->phase_error_beats);
     sqlite3_bind_text(st, 10, d->verdict, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(st, 11, d->max_abs_dev_pct);
+    sqlite3_bind_double(st, 12, d->window_phase_err);
+    sqlite3_bind_double(st, 13, d->dip_depth_pct);
+    sqlite3_bind_int(st, 14, d->breakdown_dip ? 1 : 0);
     r = sqlite3_step(st);
     sqlite3_finalize(st);
     return r == SQLITE_DONE ? 0 : PP_ERROR(EIO);

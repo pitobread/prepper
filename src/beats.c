@@ -104,6 +104,26 @@ int pp_beats_drift(const PPBeatGrid *g, PPDriftResult *out)
         phase += (bpm[i] - out->bpm) / out->bpm * (t[i + 1 > n ? n : i + 1] - t[i]);
     out->phase_error_beats = phase;
 
+    /* Localised excursion: per-interval deviation from the detrended base,
+     * rolling 16-beat window phase error, and sustained-dip detection so a
+     * breakdown / tape-stop is flagged separately from global grid drift. */
+    double max_dev = 0.0;
+    double win = 0.0; int win_n = 0; double win_max = 0.0;
+    int dip_run = 0; double dip_depth = 0.0;
+    for (int i = 0; i < n; i++) {
+        double dev = base > 0 ? (bpm[i] - base) / base * 100.0 : 0.0;
+        if (fabs(dev) > max_dev) max_dev = fabs(dev);
+        win += (bpm[i] - base) / base; win_n++;
+        if (win_n >= 16) { if (fabs(win) > win_max) win_max = fabs(win); win = 0; win_n = 0; }
+        if (dev <= -5.0) { dip_run++; if (-dev > dip_depth) dip_depth = -dev; }
+        else { if (dip_run >= 4 && dip_depth > out->dip_depth_pct) out->dip_depth_pct = dip_depth;
+               dip_run = 0; dip_depth = 0.0; }
+    }
+    if (dip_run >= 4 && dip_depth > out->dip_depth_pct) out->dip_depth_pct = dip_depth;
+    out->max_abs_dev_pct = max_dev;
+    out->window_phase_err = win_max;
+    out->breakdown_dip = out->dip_depth_pct >= 5.0;
+
     /* Verdict. */
     if (fabs(out->phase_error_beats) > 0.5) strcpy(out->verdict, "drift");
     else if (out->wow_cents > 15.0) strcpy(out->verdict, "wow");

@@ -51,6 +51,11 @@ typedef struct PPDriftResult {
     double periodic_r2;        /* how much the residual is explained by the sinusoids */
     int    intentional_shifts; /* step changes in tempo > 3% sustained >= 2 beats */
     double phase_error_beats;  /* cumulative grid drift over the track, in beats */
+    /* Localised excursion metrics (breakdowns / tape-stops). */
+    double max_abs_dev_pct;    /* largest local tempo deviation from base, % */
+    double window_phase_err;   /* max rolling 16-beat phase error, beats */
+    double dip_depth_pct;      /* deepest sustained local dip, % (positive) */
+    bool   breakdown_dip;      /* sustained >5% local slowdown (breakdown/tape-stop) */
     char   verdict[32];        /* "stable", "drift", "wow", "flutter", "shifts" */
 } PPDriftResult;
 

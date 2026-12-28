@@ -81,6 +81,12 @@ static void infopanel(GuiState *ui)
         ImGui::Text("Drift     %+.2f BPM", r->drift_bpm_total);
         ImGui::Text("Wow/Flut  %.1f / %.1f c", r->wow_cents, r->flutter_cents);
         ImGui::Text("Verdict   %s", r->verdict.empty() ? "-" : r->verdict.c_str());
+        ImGui::Text("Max dev   %.1f%%  win %.2f bt", r->max_abs_dev_pct, r->window_phase_err);
+        if (r->breakdown_dip) {
+            ImGui::PushStyleColor(ImGuiCol_Text, UI_AMBER);
+            ImGui::Text("Breakdown dip %.1f%%", r->dip_depth_pct);
+            ImGui::PopStyleColor();
+        }
     } else ImGui::TextDisabled("No drift cached.");
     ImGui::Text("Flags     %s", r->flags.empty() ? "-" : r->flags.c_str());
     auto rating_line = [](const char *label, bool has, double sev) {

@@ -34,6 +34,8 @@ struct LibRow {
     int intentional_shifts;
     std::string verdict;
     bool has_drift;
+    double max_abs_dev_pct, window_phase_err, dip_depth_pct;
+    bool breakdown_dip;
 };
 
 enum GuiScreen { SCREEN_LIBRARY = 0, SCREEN_FORENSICS, SCREEN_LOUDNESS, SCREEN_COUNT };
