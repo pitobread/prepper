@@ -154,7 +154,7 @@ int main(int argc, char **argv)
     }
     SDL_Window *win = SDL_CreateWindow("prepper", g_w, g_h,
                                        SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN |
-                                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_DROPFILE);
+                                       SDL_WINDOW_RESIZABLE);
     if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
 
     IMGUI_CHECKVERSION();
@@ -193,8 +193,8 @@ int main(int argc, char **argv)
             if (e.type == SDL_EVENT_DROP_FILE || e.type == SDL_EVENT_DROP_BEGIN) {
                 /* Drop a folder to point the scan root at it. */
                 if (e.type == SDL_EVENT_DROP_FILE && e.drop.data) {
-                    g_ui.scan_root = e.drop.data;
-                    SDL_free(e.drop.data);
+                    g_ui.scan_root = (const char *)e.drop.data;
+                    SDL_free((void *)e.drop.data);
                 }
             }
         }
