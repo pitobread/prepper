@@ -157,7 +157,7 @@ void gui_screen_library(GuiState *ui)
     ImGui::BeginTable("##libtable", 7,
                       ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg |
                       ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoKeepColumnsVisible,
-                      ImVec2(0, 0));
+                      ImVec2(0, bh));
     /* header index -> db sort_column (0 path,1 size,2 mtime,3 lufs,4 drift,5 flags) */
     static const int k_sort_map[7] = { 0, 1, 2, 5, 3, 4, -1 };
     ImGui::TableSetupColumn("Path", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 0.5f);
