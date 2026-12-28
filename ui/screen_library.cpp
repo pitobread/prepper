@@ -185,6 +185,24 @@ void gui_screen_library(GuiState *ui)
     float bh = ImGui::GetContentRegionAvail().y;
     if (bh <= 0) bh = 400.0f;   /* fallback so the table never collapses */
 
+    /* Keep the table live while a scan inserts rows: refresh periodically
+     * and once more when the scan finishes. */
+    static bool was_active = false;
+    if (ui->job.active != was_active) {
+        was_active = ui->job.active;
+        if (!ui->job.active)
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+    } else if (ui->job.active) {
+        static double last = 0.0;
+        double now = ImGui::GetTime();
+        if (now - last > 0.5) {
+            last = now;
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+        }
+    }
+
     sidebar(ui);
     ImGui::SameLine();
 
