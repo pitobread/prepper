@@ -73,6 +73,14 @@ static void infopanel(GuiState *ui)
         ImGui::Text("Verdict   %s", r->verdict.empty() ? "-" : r->verdict.c_str());
     } else ImGui::TextDisabled("No drift cached.");
     ImGui::Text("Flags     %s", r->flags.empty() ? "-" : r->flags.c_str());
+    if (!r->flags.empty()) {
+        ImGui::Text("Rating    "); ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, ui_sev_color(r->flag_severity));
+        const char *band = r->flag_severity < 0.34 ? "low"
+                         : r->flag_severity < 0.67 ? "medium" : "high";
+        ImGui::Text("%d%% (%s)", (int)(r->flag_severity * 100.0 + 0.5), band);
+        ImGui::PopStyleColor();
+    }
     ImGui::Text("Cache     %s", (r->has_decode || r->has_lufs) ? "hit" : "miss");
     ImGui::EndChild();
 }
@@ -201,8 +209,7 @@ void gui_screen_library(GuiState *ui)
         char mb[32]; snprintf(mb, sizeof(mb), "%lld", (long long)(r.mtime_ns / 1000000000));
         ImGui::TextUnformatted(mb);
         ImGui::TableSetColumnIndex(3);
-        ImU32 fc = r.flags.empty() ? UI_FAINT
-                 : (r.flag_severity > 0.6 ? UI_RED : UI_ACCENT);
+        ImU32 fc = r.flags.empty() ? UI_FAINT : ui_sev_color(r.flag_severity);
         ImGui::PushStyleColor(ImGuiCol_Text, fc);
         ImGui::TextUnformatted(r.flags.empty() ? "-" : r.flags.c_str());
         ImGui::PopStyleColor();

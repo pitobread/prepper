@@ -19,6 +19,13 @@
 #define UI_ACCENT      IM_COL32(0xFF, 0x8C, 0x00, 0xFF)  /* cyanbox orange */
 #define UI_PLAY        IM_COL32(0x3C, 0xEB, 0x50, 0xFF)  /* quantize green */
 #define UI_RED         IM_COL32(0xE8, 0x3A, 0x30, 0xFF)
+#define UI_AMBER       IM_COL32(0xFF, 0xC4, 0x1A, 0xFF)
+
+/* Severity band colour: green < 34%, amber < 67%, red above. */
+static inline ImU32 ui_sev_color(double s)
+{
+    return s < 0.34 ? UI_PLAY : (s < 0.67 ? UI_AMBER : UI_RED);
+}
 #define UI_YELLOW      IM_COL32(0xF8, 0xDE, 0x00, 0xFF)
 #define UI_BLACK       IM_COL32(0x00, 0x00, 0x00, 0xFF)
 /* Waveform / spectrogram */

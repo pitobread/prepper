@@ -144,9 +144,18 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
             pp_cache_flag(cache, &report->key, "upscale", report->detect.severity,
                           report->detect.note);
         if (report->have_clip && report->clip.clip_runs > 0) {
-            char j[128];
-            snprintf(j, sizeof(j), "{\"runs\":%lld}", (long long)report->clip.clip_runs);
-            pp_cache_flag(cache, &report->key, "clip", 1.0, j);
+            /* Clip rating: base + share of clipped samples + longest run. */
+            double rate = report->have_decode ? report->decode.sample_rate : 44100;
+            if (rate <= 0) rate = 44100;
+            double cr = 0.4;
+            cr += PP_MIN(0.3, (double)report->clip.clipped_samples / (rate / 20.0));
+            cr += PP_MIN(0.3, (double)report->clip.longest_run / (rate / 10.0));
+            cr = PP_CLAMP(cr, 0.0, 1.0);
+            char j[160];
+            snprintf(j, sizeof(j), "{\"runs\":%lld,\"samples\":%lld,\"sev\":%.2f}",
+                     (long long)report->clip.clip_runs,
+                     (long long)report->clip.clipped_samples, cr);
+            pp_cache_flag(cache, &report->key, "clip", cr, j);
         }
     }
     return 0;
