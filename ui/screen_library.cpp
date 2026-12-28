@@ -235,15 +235,15 @@ void gui_screen_library(GuiState *ui)
         ImGui::PushID(i);
         std::string name = track_name(r.path);
         if (ImGui::Selectable(name.c_str(), sel || in_multi)) {
-            int mods = ImGui::GetModifiers();
+            const ImGuiIO &io = ImGui::GetIO();
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
-            if (mods & ImGuiMod_Ctrl) {
+            if (io.KeyCtrl) {
                 auto it = std::find(ui->multi.begin(), ui->multi.end(), r.id);
                 if (it != ui->multi.end()) ui->multi.erase(it);
                 else ui->multi.push_back(r.id);
                 ui->selection = i;
-            } else if (mods & ImGuiMod_Shift) {
+            } else if (io.KeyShift) {
                 int a = ui->anchor >= 0 ? ui->anchor : i;
                 ui->multi.clear();
                 for (int k = std::min(a, i); k <= std::max(a, i); k++)
