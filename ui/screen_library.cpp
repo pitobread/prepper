@@ -239,7 +239,6 @@ void gui_screen_library(GuiState *ui)
         specs->SpecsDirty = false;
     }
 
-    int ctx_id = -1;
     for (int i = 0; i < (int)ui->rows.size(); ++i) {
         const LibRow &r = ui->rows[i];
         if (!in_category(r, ui->category)) continue;
@@ -279,7 +278,7 @@ void gui_screen_library(GuiState *ui)
             ImVec2 m = ImGui::GetMousePos();
             if (m.y >= row_min.y && m.y < row_max.y) {
                 ui->selection = i;
-                ctx_id = r.id;
+                ui->ctx_id = r.id;
             }
         }
         ImGui::TableSetColumnIndex(1);
@@ -335,11 +334,11 @@ void gui_screen_library(GuiState *ui)
     ImGui::EndTable();
 
     /* Right-click a row for its context menu. */
-    if (ctx_id >= 0) ImGui::OpenPopup("remove_track");
+    if (ui->ctx_id >= 0) ImGui::OpenPopup("remove_track");
     if (ImGui::BeginPopup("remove_track")) {
         /* Rescan the multi-selection, or the right-clicked row if none. */
         std::vector<int> ids = ui->multi;
-        if (ids.empty() && ctx_id >= 0) ids.push_back(ctx_id);
+        if (ids.empty() && ui->ctx_id >= 0) ids.push_back(ui->ctx_id);
         char label[64];
         snprintf(label, sizeof(label), "Rescan %d selected", (int)ids.size());
         if (ImGui::MenuItem(label)) {
@@ -351,7 +350,7 @@ void gui_screen_library(GuiState *ui)
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Remove from library")) {
-            gui_db_remove(ctx_id);
+            gui_db_remove(ui->ctx_id);
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
                                 ui->sort_descending, &ui->rows);
             ui->selection = -1;
