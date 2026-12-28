@@ -61,13 +61,67 @@ static void report_print(const char *path, const PPAuditReport *r, void *opaque)
     if (r->flags[0]) printf("  flags: %s\n", r->flags);
 }
 
+/* Verdict rank: 0 PASS, 1 WARN, 2 FAIL. FAIL on real clipping or over-0dBTP
+ * peak; WARN on limited/hot, upscale suspect, a hard spectral cutoff, or an
+ * unstable beat grid. */
+static int verdict_of(const PPAuditReport *r)
+{
+    int v = 0;
+    if (r->have_clip) {
+        if (r->clip.clipped_samples > 0) v = 2;
+        else if (r->clip.true_peak_dbtp > 0.0) v = 2;
+        else if (r->clip.limited) v = 1;
+    }
+    if (r->have_detect) {
+        if (r->detect.upscale_suspect && v < 1) v = 1;
+        if (r->detect.lowpass_hz > 0 && r->detect.lowpass_hz < 16000.0 &&
+            r->detect.lowpass_conf > 0.5 && v < 1) v = 1;
+    }
+    if (r->have_drift && strcmp(r->drift.verdict, "stable") && v < 1) v = 1;
+    return v;
+}
+
+static const char *verdict_name(int v)
+{
+    return v >= 2 ? "FAIL" : (v == 1 ? "WARN" : "PASS");
+}
+
+static void json_print(const char *path, const PPAuditReport *r, void *opaque)
+{
+    int *worst = opaque;
+    int v = verdict_of(r);
+    if (worst && v > *worst) *worst = v;
+    double tp = r->have_clip ? r->clip.true_peak_dbtp
+              : (r->have_loudness ? r->loudness.true_peak_dbtp : 0.0);
+    double lp = r->have_detect ? r->detect.lowpass_hz : 0.0;
+    printf("{\"path\":\"%s\",\"verdict\":\"%s\",\"metrics\":{"
+           "\"clipped_samples\":%lld,"
+           "\"true_peak_db\":%.2f,"
+           "\"spectral_cutoff_hz\":%.0f,"
+           "\"suspected_upscale\":%s,"
+           "\"integrated_lufs\":%.2f,"
+           "\"bpm\":%.2f,"
+           "\"drift_bpm\":%.2f,"
+           "\"drift_verdict\":\"%s\","
+           "\"hot\":%s}}\n",
+           path, verdict_name(v),
+           (long long)(r->have_clip ? r->clip.clipped_samples : 0),
+           tp, lp,
+           (r->have_detect && r->detect.upscale_suspect) ? "true" : "false",
+           r->have_loudness ? r->loudness.integrated_lufs : 0.0,
+           r->have_drift ? r->drift.bpm : 0.0,
+           r->have_drift ? r->drift.drift_bpm_total : 0.0,
+           r->have_drift ? r->drift.verdict : "-",
+           (r->have_clip && r->clip.limited) ? "true" : "false");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) { usage(); return 2; }
     const char *cmd = argv[1];
     const char *db_path = NULL;
     double target_lufs = 0, headroom = 0;
-    bool no_cache = false;
+    bool no_cache = false, json = false;
     int i = 2;
     /* Parse global options anywhere. */
     char *paths[256]; int npaths = 0;
@@ -76,6 +130,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--target-lufs") && i + 1 < argc) { target_lufs = atof(argv[++i]); }
         else if (!strcmp(argv[i], "--headroom") && i + 1 < argc) { headroom = atof(argv[++i]); }
         else if (!strcmp(argv[i], "--no-cache")) { no_cache = true; }
+        else if (!strcmp(argv[i], "--json")) { json = true; }
         else if (npaths < 256) paths[npaths++] = argv[i];
         i++;
     }
@@ -118,13 +173,18 @@ int main(int argc, char **argv)
         PPAuditOptions o; pp_audit_options_default(&o);
         o.target_lufs = target_lufs; o.headroom_db = headroom;
         o.use_cache = !no_cache;
-        int total = 0;
+        int total = 0, worst = 0;
         for (int k = 0; k < npaths; k++) {
-            total += pp_audit_scan(paths[k], cache, &o, report_print, NULL);
+            if (json) {
+                /* One JSON object per file; exit code = worst verdict. */
+                total += pp_audit_scan(paths[k], cache, &o, json_print, &worst);
+            } else {
+                total += pp_audit_scan(paths[k], cache, &o, report_print, NULL);
+            }
         }
-        printf("audited %d file(s)\n", total);
+        if (!json) printf("audited %d file(s)\n", total);
         pp_cache_close(&cache);
-        return 0;
+        return worst;
     }
     usage();
     return 2;

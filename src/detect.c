@@ -85,6 +85,14 @@ static double detect_lowpass(const Spectrogram *s, double *conf, double *transit
     for (int k = 0; k < s->bins; k++) total += mean[k] * mean[k];
     if (total <= 0) { free(mean); return 0.0; }
 
+    /* Reference level from the signal band (100-8000 Hz) so the shelf search
+     * only considers cutoffs whose below-band still carries real energy. */
+    double ref = 0.0; int rn = 0;
+    int kr0 = (int)(100.0 / s->bin_hz), kr1 = (int)(8000.0 / s->bin_hz);
+    for (int k = kr0; k < PP_MIN(kr1, s->bins); k++) { ref += mean[k]; rn++; }
+    ref = rn ? ref / rn : 0.0;
+    double floor_lo = 0.05 * ref;
+
     /* The shelf is the cutoff where the local energy density drops most
      * sharply: minimise mean(band just above)/mean(band just below), with the
      * below band above the noise floor. A cumulative ratio would instead pick
@@ -96,7 +104,7 @@ static double detect_lowpass(const Spectrogram *s, double *conf, double *transit
         for (int j = k - 4; j < k; j++) lo += mean[j];
         for (int j = k + 1; j <= k + 4; j++) hi += mean[j];
         lo /= 4.0; hi /= 4.0;
-        if (lo < 1e-6) continue;            /* below band is silence */
+        if (lo < floor_lo) continue;        /* below band is silence/noise */
         double ratio = hi / lo;
         if (ratio < best_ratio) { best_ratio = ratio; best_cut = k * s->bin_hz; }
     }
@@ -128,9 +136,15 @@ static double detect_lowpass(const Spectrogram *s, double *conf, double *transit
     }
     for (int k = 0; k < s->bins; k++) mean2[k] /= s->nb_frames;
     int kc = (int)(best_cut / s->bin_hz);
+    /* Wide bands either side of the shelf so the drop is captured even when
+     * it falls between narrow bins. */
+    int b0 = PP_MAX(0, kc - (int)(3000.0 / s->bin_hz));
+    int b1 = PP_MAX(b0 + 1, kc - (int)(500.0 / s->bin_hz));
+    int a0 = PP_MIN(s->bins, kc + (int)(500.0 / s->bin_hz));
+    int a1 = PP_MIN(s->bins, kc + (int)(4000.0 / s->bin_hz));
     double lo = 0, hi = 0; int nlo = 0, nhi = 0;
-    for (int j = PP_MAX(0, kc - 4); j < kc; j++) { lo += mean2[j]; nlo++; }
-    for (int j = kc + 1; j < PP_MIN(s->bins, kc + 5); j++) { hi += mean2[j]; nhi++; }
+    for (int j = b0; j < b1; j++) { lo += mean2[j]; nlo++; }
+    for (int j = a0; j < a1; j++) { hi += mean2[j]; nhi++; }
     if (nlo) lo /= nlo;
     if (nhi) hi /= nhi;
     double db = lo > 0 && hi > 0 ? 20.0 * log10(hi / lo) : -60.0;
