@@ -24,13 +24,12 @@ void gui_screen_library(GuiState *ui)
     ImGui::PopStyleColor();
 
     /* Filter box + scan controls, cyanbox toolbar density. */
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.4f);
-    bool filter_changed = ImGui::InputTextWithHint("##filter", "filter path...",
-                                                   ui->filter.data(), ui->filter.size(),
-                                                   ImGuiInputTextFlags_EnterReturnsTrue);
+    bool filter_changed = gui_input_text("##filter", "filter path...",
+                                         ui->filter,
+                                         ImGui::GetContentRegionAvail().x * 0.4f);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.3f);
-    ImGui::InputText("root##scan", ui->scan_root.data(), ui->scan_root.size());
+    gui_input_text("root##scan", nullptr, ui->scan_root,
+                   ImGui::GetContentRegionAvail().x * 0.3f);
     ImGui::SameLine();
     if (ui->job.active) {
         if (ImGui::Button("Cancel")) gui_worker_cancel(ui);
@@ -49,8 +48,8 @@ void gui_screen_library(GuiState *ui)
 
     /* Add-files row: paste a path and audit it into the cache. */
     if (ui->show_add) {
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
-        ImGui::InputText("path##add", ui->add_path.data(), ui->add_path.size());
+        gui_input_text("path##add", nullptr, ui->add_path,
+                       ImGui::GetContentRegionAvail().x * 0.6f);
         ImGui::SameLine();
         if (ImGui::Button("Add")) {
             gui_add_file(ui, ui->add_path);

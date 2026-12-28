@@ -86,4 +86,22 @@ struct GuiState {
     float scale = 1.0f;           /* PX() multiplier, set each frame */
 };
 
+/* Zero-terminated, string-synced InputText (ImGui requires buf_size = len+1).
+ * Keeps the std::string in lockstep with the widget buffer. */
+inline bool gui_input_text(const char *label, const char *hint,
+                           std::string &s, float width = 0.0f)
+{
+    if (width > 0.0f) ImGui::SetNextItemWidth(width);
+    struct Ctx { std::string *s; } c{ &s };
+    auto cb = [](ImGuiInputTextCallbackData *d) -> int {
+        auto c = (Ctx *)d->UserData;
+        c->s->assign(d->Buf, (size_t)d->BufTextLen);
+        return 0;
+    };
+    bool ch = hint
+        ? ImGui::InputTextWithHint(label, hint, s.data(), (int)s.size() + 1, cb, &c)
+        : ImGui::InputText(label, s.data(), (int)s.size() + 1, cb, &c);
+    return ch;
+}
+
 #endif /* PREPPER_GUI_STATE_H */
