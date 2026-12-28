@@ -153,54 +153,76 @@ void gui_screen_library(GuiState *ui)
     infopanel(ui);
     ImGui::SameLine();
 
-    /* Centre table. */
-    ImGui::BeginChild("##libtable", ImVec2(0, 0), false, ImGuiWindowFlags_NoScrollbar);
-    ImGui::Columns(7, "libcols", false);
-    ImGui::TextDisabled("%s", "Path"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "Size"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "Modified"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "Flags"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "LUFS"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "Drift"); ImGui::NextColumn();
-    ImGui::TextDisabled("%s", "Cache"); ImGui::NextColumn();
-    ImGui::Separator();
+    /* Centre table: resizable columns, click a header to sort. */
+    ImGui::BeginTable("##libtable", 7,
+                      ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg |
+                      ImGuiTableFlags_ScrollY | ImGuiTableFlags_NoKeepColumnsVisible,
+                      ImVec2(0, 0));
+    /* header index -> db sort_column (0 path,1 size,2 mtime,3 lufs,4 drift,5 flags) */
+    static const int k_sort_map[7] = { 0, 1, 2, 5, 3, 4, -1 };
+    ImGui::TableSetupColumn("Path", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 0.5f);
+    ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+    ImGui::TableSetupColumn("Modified", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+    ImGui::TableSetupColumn("Flags", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+    ImGui::TableSetupColumn("LUFS", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+    ImGui::TableSetupColumn("Drift", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+    ImGui::TableSetupColumn("Cache", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort, 60.0f);
+    ImGui::TableHeadersRow();
+
+    /* Drive our sort state from the table's sort specs. */
+    ImGuiTableSortSpecs *specs = ImGui::TableGetSortSpecs();
+    if (specs && specs->SpecsCount > 0 && specs->SpecsDirty) {
+        int col = k_sort_map[specs->Specs[0].ColumnIndex];
+        if (col >= 0) {
+            ui->sort_column = col;
+            ui->sort_descending = specs->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+        }
+        specs->SpecsDirty = false;
+    }
 
     for (int i = 0; i < (int)ui->rows.size(); ++i) {
         const LibRow &r = ui->rows[i];
         if (!in_category(r, ui->category)) continue;
         bool sel = (i == ui->selection);
+        ImGui::TableNextRow();
+        if (sel) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
+        ImGui::TableSetColumnIndex(0);
         ImGui::PushID(i);
-        if (ImGui::Selectable("##row", sel,
-                              ImGuiSelectableFlags_SpanAllColumns,
-                              ImVec2(0, ImGui::GetTextLineHeightWithSpacing() + 4))) {
+        if (ImGui::Selectable("##row", sel)) {
             ui->selection = i;
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
         }
-        ImGui::TextUnformatted(r.path.c_str()); ImGui::NextColumn();
-        char sb[32]; ImGui::TextUnformatted(fmt_size(r.size, sb, sizeof(sb))); ImGui::NextColumn();
+        ImGui::TableSetColumnIndex(1);
+        char sb[32]; ImGui::TextUnformatted(fmt_size(r.size, sb, sizeof(sb)));
+        ImGui::TableSetColumnIndex(2);
         char mb[32]; snprintf(mb, sizeof(mb), "%lld", (long long)(r.mtime_ns / 1000000000));
-        ImGui::TextUnformatted(mb); ImGui::NextColumn();
+        ImGui::TextUnformatted(mb);
+        ImGui::TableSetColumnIndex(3);
         ImU32 fc = r.flags.empty() ? UI_FAINT
                  : (r.flag_severity > 0.6 ? UI_RED : UI_ACCENT);
         ImGui::PushStyleColor(ImGuiCol_Text, fc);
         ImGui::TextUnformatted(r.flags.empty() ? "-" : r.flags.c_str());
-        ImGui::PopStyleColor(); ImGui::NextColumn();
+        ImGui::PopStyleColor();
+        ImGui::TableSetColumnIndex(4);
         char lb[32];
         if (r.has_lufs) snprintf(lb, sizeof(lb), "%+.1f", r.gain_db);
         else snprintf(lb, sizeof(lb), "-");
-        ImGui::TextUnformatted(lb); ImGui::NextColumn();
+        ImGui::TextUnformatted(lb);
+        ImGui::TableSetColumnIndex(5);
         char db[48];
         if (r.has_drift) snprintf(db, sizeof(db), "%+.1f", r.drift_bpm_total);
         else snprintf(db, sizeof(db), "-");
-        ImGui::TextUnformatted(db); ImGui::NextColumn();
-        ImGui::PushStyleColor(ImGuiCol_Text, ui->cache_hit && i == ui->selection ? UI_PLAY : UI_FAINT);
+        ImGui::TextUnformatted(db);
+        ImGui::TableSetColumnIndex(6);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui->cache_hit && sel ? UI_PLAY : UI_FAINT);
         ImGui::TextUnformatted((r.has_decode || r.has_lufs) ? "hit" : "miss");
-        ImGui::PopStyleColor(); ImGui::NextColumn();
+        ImGui::PopStyleColor();
         ImGui::PopID();
     }
-    ImGui::Columns(1);
-    ImGui::EndChild();
+    ImGui::EndTable();
 
     /* Thin column separators instead of framed child windows. */
     ImU32 line = ImGui::GetColorU32(ImGuiCol_Border);
