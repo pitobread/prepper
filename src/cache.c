@@ -114,6 +114,9 @@ int pp_cache_open(PPCache **out, const char *path)
     char *slash = strrchr(dir, '/');
     if (slash) { *slash = 0; mkdir(dir, 0777); }
     if (sqlite3_open(p, &c->db) != SQLITE_OK) { free(c->path); free(c); return PP_ERROR(EIO); }
+    /* Parallel scan workers each hold a connection; wait on the write lock
+     * instead of dropping rows on SQLITE_BUSY. */
+    sqlite3_exec(c->db, "PRAGMA busy_timeout=5000;", NULL, NULL, NULL);
     char *err = NULL;
     if (sqlite3_exec(c->db, SCHEMA, NULL, NULL, &err) != SQLITE_OK) {
         sqlite3_free(err); sqlite3_close(c->db); free(c->path); free(c);
