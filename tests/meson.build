@@ -8,6 +8,7 @@ tests = {
     'clip':    'test_clip.c',
     'loudness':'test_loudness.c',
     'beats':   'test_beats.c',
+    'drift':   'test_drift.c',
     'cache':   'test_cache.c',
 }
 
