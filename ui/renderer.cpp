@@ -56,11 +56,22 @@ bool gui_renderer_create(GuiRenderer *r, SDL_Window *win, const char *title)
     if (h <= 0) h = 800;
 
     /* Swapchain + render pass + pipeline + frames via the vendored helpers. */
+    static const VkFormat k_formats[] = {
+        VK_FORMAT_B8G8R8A8_SRGB, VK_FORMAT_B8G8R8A8_UNORM,
+        VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_R8G8B8A8_UNORM,
+    };
+    static const VkPresentModeKHR k_modes[] = {
+        VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_FIFO_RELAXED_KHR,
+        VK_PRESENT_MODE_FIFO_KHR,
+    };
     r->wd.Surface = r->surface_vk;
     r->wd.SurfaceFormat = ImGui_ImplVulkanH_SelectSurfaceFormat(
-        r->phys, r->surface_vk, nullptr, 0, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
+        r->phys, r->surface_vk, k_formats,
+        (int)(sizeof(k_formats) / sizeof(k_formats[0])),
+        VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
     r->wd.PresentMode = ImGui_ImplVulkanH_SelectPresentMode(
-        r->phys, r->surface_vk, nullptr, 0);
+        r->phys, r->surface_vk, k_modes,
+        (int)(sizeof(k_modes) / sizeof(k_modes[0])));
     r->wd.AttachmentDesc.format = r->wd.SurfaceFormat.format;
     r->wd.AttachmentDesc.samples = VK_SAMPLE_COUNT_1_BIT;
     r->wd.AttachmentDesc.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
