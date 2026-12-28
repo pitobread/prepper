@@ -11,6 +11,10 @@
 #ifndef PREPPER_CACHE_H
 #define PREPPER_CACHE_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -52,4 +56,8 @@ int pp_cache_lufs(PPCache *c, const PPFileKey *key, const PPLoudnessResult *l,
                   const char *rendered_path);
 int pp_cache_drift(PPCache *c, const PPFileKey *key, const PPDriftResult *d);
 
-#endif /* PREPPER_CACHE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

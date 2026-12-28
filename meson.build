@@ -1,11 +1,12 @@
 # Copyright © 2026, Lynne. BSD-2-Clause, see LICENSE.md.
 
 project('prepper',
-    [ 'c' ],
+    [ 'c', 'cpp' ],
     license: 'BSD-2-Clause',
     default_options: [
         'buildtype=debugoptimized',
         'c_std=c23',
+        'cpp_std=c++17',
         'warning_level=1',
         'b_ndebug=if-release',
     ],
@@ -50,6 +51,12 @@ pp_inc = include_directories('include')
 subdir('src')
 subdir('cli')
 subdir('tests')
+
+# Desktop GUI: a separate target calling libprepper + prepper.db. Gated so
+# headless/CLI builds never touch it.
+if get_option('gui')
+    subdir('ui')
+endif
 
 pkg = import('pkgconfig')
 pkg.generate(libprepper,

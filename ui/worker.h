@@ -1,0 +1,37 @@
+/* Batch scan/audit on a worker thread with progress and pause/cancel. The
+ * UI never blocks: it reads GuiJob fields each frame. The worker enumerates
+ * audio files first (for the total), then audits each through libprepper's
+ * pp_audit_file, checking the cancel flag between files. Safe SQLite WAL
+ * reads/writes happen inside libprepper. */
+#ifndef PREPPER_GUI_WORKER_H
+#define PREPPER_GUI_WORKER_H
+
+#include <string>
+#include <thread>
+#include <mutex>
+#include <atomic>
+#include "state.h"
+
+struct GuiWorker {
+    std::thread th;
+    std::mutex mtx;                 /* guards job */
+    std::atomic<bool> running{false};
+    std::atomic<bool> cancel_requested{false};
+    GuiState *ui = nullptr;
+
+    /* Start a scan of `root`. Returns false if one is already running. */
+    bool start(GuiState *ui, const std::string &root);
+    /* Request cancellation; the worker stops after the current file. */
+    void cancel();
+    /* Join if finished. Call each frame; returns true when idle. */
+    bool poll();
+    void stop();
+};
+
+/* Process-wide worker + the actions the screens call. */
+GuiWorker &gui_worker(void);
+void gui_worker_scan(GuiState *ui);     /* scan the chosen root */
+void gui_worker_cancel(GuiState *ui);
+void gui_worker_poll(GuiState *ui);
+
+#endif /* PREPPER_GUI_WORKER_H */

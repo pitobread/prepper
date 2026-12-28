@@ -11,6 +11,10 @@
 #ifndef PREPPER_DECODE_H
 #define PREPPER_DECODE_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -43,4 +47,8 @@ int64_t pp_decode_read(PPDecode *d, float *out, int64_t nb_samples);
  * caller-freed; *nb and *rate filled. Returns 0 or a negative errno. */
 int pp_decode_all(const char *path, float **mono, int64_t *nb, int *rate);
 
-#endif /* PREPPER_DECODE_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

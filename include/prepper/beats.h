@@ -12,6 +12,10 @@
 #ifndef PREPPER_BEATS_H
 #define PREPPER_BEATS_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -53,4 +57,8 @@ typedef struct PPDriftResult {
 int pp_beats_grid(const PPBeatsProvider *p, const char *path, PPBeatGrid *out);
 int pp_beats_drift(const PPBeatGrid *g, PPDriftResult *out);
 
-#endif /* PREPPER_BEATS_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

@@ -1,0 +1,85 @@
+/* prepper-gui shared state. One GuiState hangs off the app; every screen
+ * function takes it. No DSP/STFT/EBU logic lives here — only UI state and
+ * cached query results. Mirrors cyanbox's UiState pattern (src/ui/ui_internal.h). */
+#ifndef PREPPER_GUI_STATE_H
+#define PREPPER_GUI_STATE_H
+
+#include <stdint.h>
+#include <stdbool.h>
+#include <vector>
+#include <string>
+#include "imgui.h"
+
+/* One library row, joined from file_cache + flag + lufs_target + drift. */
+struct LibRow {
+    int64_t id;
+    std::string path;
+    std::string content_hash;
+    int64_t size;
+    int64_t mtime_ns;
+    int64_t scanned_at;
+    /* cache state: which module JSON is present (fresh) */
+    bool has_decode, has_detect, has_clip, has_loudness, has_beats;
+    /* flags (semicolon-joined kinds) and worst severity */
+    std::string flags;
+    double flag_severity;
+    /* loudness */
+    double integrated_lufs, lra, true_peak_dbtp, gain_db;
+    bool has_lufs;
+    /* drift */
+    double bpm, drift_bpm_total, wow_cents, flutter_cents, phase_error_beats;
+    int intentional_shifts;
+    std::string verdict;
+    bool has_drift;
+};
+
+enum GuiScreen { SCREEN_LIBRARY = 0, SCREEN_FORENSICS, SCREEN_LOUDNESS, SCREEN_COUNT };
+
+/* A scan/audit job running on a worker thread. */
+struct GuiJob {
+    bool active = false;
+    bool cancel = false;
+    std::string root;
+    int total = 0;       /* files discovered */
+    int done = 0;        /* files completed */
+    std::string current; /* file being audited */
+    double progress = 0.0;
+};
+
+struct GuiState {
+    GuiScreen screen = SCREEN_LIBRARY;
+    std::string db_path;          /* resolved prepper.db path */
+    std::string beats_backend;    /* "stub" or "cyanbox" (diagnostics) */
+    bool beats_backend_offline = false;
+
+    /* Library browser */
+    std::vector<LibRow> rows;     /* filtered view */
+    std::string filter;           /* path substring filter */
+    int sort_column = 0;
+    bool sort_descending = false;
+    int selection = -1;           /* index into rows */
+    bool cache_hit = true;        /* indicator for the selected row */
+
+    /* Forensics inspector */
+    std::string inspect_path;     /* file shown in the waveform view */
+    float inspect_zoom = 1.0f;
+    std::vector<float> wave;      /* decoded mono samples for the waveform */
+    int wave_rate = 0;
+    std::string wave_path;        /* which file `wave` belongs to */
+
+    /* Loudness panel controls */
+    double target_lufs = -14.0;
+    double headroom_db = -1.0;
+    bool render_export = false;
+
+    /* Worker */
+    GuiJob job;
+    std::string scan_root;        /* root the "Scan root" button audits */
+
+    /* Status line (bottom bar), cyanbox-style */
+    std::string status;
+
+    float scale = 1.0f;           /* PX() multiplier, set each frame */
+};
+
+#endif /* PREPPER_GUI_STATE_H */

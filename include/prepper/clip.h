@@ -10,6 +10,10 @@
 #ifndef PREPPER_CLIP_H
 #define PREPPER_CLIP_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -30,4 +34,8 @@ typedef struct PPClipResult {
 int pp_clip_file(const char *path, PPClipResult *out);
 int pp_clip_mono(const float *mono, int64_t nb, int rate, PPClipResult *out);
 
-#endif /* PREPPER_CLIP_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

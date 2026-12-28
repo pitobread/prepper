@@ -2,4 +2,4 @@ build/
 *.o
 *.a
 *.so
-subprojects/*/
+subprojects/*/build-gui/

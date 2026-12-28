@@ -6,6 +6,10 @@
 #ifndef PREPPER_AUDIT_H
 #define PREPPER_AUDIT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -49,4 +53,8 @@ int pp_audit_scan(const char *root, PPCache *cache, const PPAuditOptions *o,
                   void (*on_file)(const char *path, const PPAuditReport *r, void *opaque),
                   void *opaque);
 
-#endif /* PREPPER_AUDIT_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

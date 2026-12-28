@@ -8,3 +8,8 @@ option('cyanbox-path',
     type: 'string',
     value: '../cyanbox',
     description: 'Path to the cyanbox tree when beats-backend=cyanbox.')
+
+option('gui',
+    type: 'boolean',
+    value: false,
+    description: 'Build the prepper-gui desktop interface (SDL3 + Vulkan + ImGui). Off by default so headless/CLI builds stay untouched.')

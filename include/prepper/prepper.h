@@ -15,6 +15,10 @@
 #ifndef PREPPER_PREPPER_H
 #define PREPPER_PREPPER_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 
 #define PP_VERSION_MAJOR 0
@@ -40,4 +44,8 @@ typedef struct PPFileKey {
     int64_t     mtime_ns;    /* st_mtimespec/st_mtim nanoseconds */
 } PPFileKey;
 
-#endif /* PREPPER_PREPPER_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */

@@ -10,6 +10,10 @@
 #ifndef PREPPER_LOUDNESS_H
 #define PREPPER_LOUDNESS_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 #include <stdbool.h>
 #include "prepper/prepper.h"
@@ -37,4 +41,8 @@ int pp_loudness_file(const char *path, const PPLoudnessOptions *o, PPLoudnessRes
 int pp_loudness_mono(const float *mono, int64_t nb, int rate,
                      const PPLoudnessOptions *o, PPLoudnessResult *out);
 
-#endif /* PREPPER_LOUDNESS_H */
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PREPPER_[A-Z]+_H */
