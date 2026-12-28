@@ -152,6 +152,10 @@ static void deck()
 
     const LibRow *r = (g_ui.selection >= 0 && g_ui.selection < (int)g_ui.rows.size())
                       ? &g_ui.rows[g_ui.selection] : nullptr;
+    /* The deck follows the selection: load a newly selected track so the
+     * strip never stays stuck on the previously played file. */
+    if (r && r->path != g_player.path)
+        gui_player_load(&g_player, r->path.c_str());
     float x = p.x + PX(g_ui.scale, 12);
     /* Disc icon. */
     ImVec2 c(p.x + PX(g_ui.scale, 34), p.y + h * 0.5f);
