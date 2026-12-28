@@ -274,10 +274,13 @@ void gui_screen_library(GuiState *ui)
                 ui->anchor = i;
             }
         }
-        if (ImGui::IsItemHovered() &&
-            ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
-            ui->selection = i;
-            ctx_id = r.id;
+        ImVec2 row_min = ImGui::GetItemRectMin(), row_max = ImGui::GetItemRectMax();
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+            ImVec2 m = ImGui::GetMousePos();
+            if (m.y >= row_min.y && m.y < row_max.y) {
+                ui->selection = i;
+                ctx_id = r.id;
+            }
         }
         ImGui::TableSetColumnIndex(1);
         char sb[32]; ImGui::TextUnformatted(fmt_size(r.size, sb, sizeof(sb)));
