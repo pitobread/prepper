@@ -148,6 +148,22 @@ static double detect_lowpass(const Spectrogram *s, double *conf, double *transit
     if (nlo) lo /= nlo;
     if (nhi) hi /= nhi;
     double db = lo > 0 && hi > 0 ? 20.0 * log10(hi / lo) : -60.0;
+    /* A real shelf is flat up to the cutoff; a gradual roll-off (sweep, vinyl
+     * rumble) already decays well before it, so require the band below the
+     * cutoff to sit near the mid-band level. */
+    bool flat = true;
+    {
+        double mid = 0.0; int mn = 0;
+        int m0 = (int)(1000.0 / s->bin_hz), m1 = (int)(4000.0 / s->bin_hz);
+        for (int k = m0; k < PP_MIN(m1, s->bins); k++) { mid += mean2[k]; mn++; }
+        mid = mn ? mid / mn : 0.0;
+        double below = 0.0; int bn = 0;
+        int c0 = PP_MAX(0, kc - (int)(2000.0 / s->bin_hz));
+        int c1 = PP_MAX(c0 + 1, kc - (int)(500.0 / s->bin_hz));
+        for (int k = c0; k < c1; k++) { below += mean2[k]; bn++; }
+        below = bn ? below / bn : 0.0;
+        flat = !(mid > 1e-9 && below < 0.3 * mid);
+    }
     free(mean2);
     /* transition steepness over ~1 octave around the cutoff. */
     *transition = fabs(db);
@@ -155,6 +171,7 @@ static double detect_lowpass(const Spectrogram *s, double *conf, double *transit
     /* Guardrails: near a known lossy cutoff, sharp, and above-energy tiny. */
     bool near_lossy = (best_cut >= 14500 && best_cut <= 17500) ||
                       (best_cut >= 18500 && best_cut <= 20000);
+    if (!flat) return 0.0;
     if (getenv("PP_DEBUG"))
         fprintf(stderr, "[detect] trans=%.1f near=%d above=%.4f\n",
                 *transition, near_lossy, above_frac);
