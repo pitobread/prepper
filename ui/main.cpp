@@ -8,7 +8,9 @@
 #include <cstdlib>
 #include <string>
 #include <sys/stat.h>
-#include <libavutil/log.h>
+/* ffmpeg's log.h isn't extern "C"-guarded; declare the setter directly so the
+ * C++ build links against the C symbol. AV_LOG_FATAL = 8. */
+extern "C" void av_log_set_level(int);
 
 #include "prepper/decode.h"
 #include "theme.h"
@@ -230,7 +232,7 @@ int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
     /* Silence the ffmpeg decoder's per-file stderr spam during scans. */
-    av_log_set_level(AV_LOG_FATAL);
+    av_log_set_level(8); /* AV_LOG_FATAL */
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
