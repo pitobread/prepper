@@ -278,7 +278,7 @@ int main(int argc, char **argv)
         g_ui.status = "db open failed: " + err;
 
     SDL_ShowWindow(win);
-    bool last_filter_empty = true;
+    bool last_filter_empty = false;   /* force an initial library load on frame 1 */
     bool job_was_active = false;
 
     while (!g_quit) {
