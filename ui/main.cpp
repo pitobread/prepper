@@ -157,14 +157,15 @@ int main(int argc, char **argv)
                                        SDL_WINDOW_RESIZABLE);
     if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
 
-    if (!gui_renderer_create(&g_ren, win, "prepper")) {
-        fprintf(stderr, "renderer create failed\n");
-        return 1;
-    }
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+    if (!gui_renderer_create(&g_ren, win, "prepper")) {
+        fprintf(stderr, "renderer create failed\n");
+        return 1;
+    }
     ImGui_ImplSDL3_InitForVulkan(win);
     apply_theme();
 
