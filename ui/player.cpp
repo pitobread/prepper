@@ -37,7 +37,8 @@ void gui_player_play(GuiPlayer *p)
         want.format = SDL_AUDIO_F32LE;
         want.channels = 1;
         want.freq = p->rate;
-        p->stream = SDL_OpenAudioDeviceStream(0, &want, nullptr, nullptr);
+        p->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+                                              &want, nullptr, nullptr);
         if (!p->stream) { fprintf(stderr, "audio: %s\n", SDL_GetError()); return; }
     }
     SDL_ClearAudioStream(p->stream);
