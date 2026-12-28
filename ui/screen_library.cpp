@@ -32,7 +32,7 @@ static bool in_category(const LibRow &r, int cat)
 
 static void sidebar(GuiState *ui)
 {
-    ImGui::BeginChild("##side", ImVec2(170, 0), true);
+    ImGui::BeginChild("##side", ImVec2(170, 0), false);
     struct { const char *label; int cat; } items[] = {
         { "Collection", 0 }, { "Suspect", 1 }, { "Clipped", 2 },
         { "Drift", 3 }, { "LUFS", 4 },
@@ -48,7 +48,7 @@ static void sidebar(GuiState *ui)
 
 static void infopanel(GuiState *ui)
 {
-    ImGui::BeginChild("##info", ImVec2(240, 0), true);
+    ImGui::BeginChild("##info", ImVec2(240, 0), false);
     ImGui::PushStyleColor(ImGuiCol_Text, UI_DIM);
     ImGui::TextUnformatted("INFO");
     ImGui::PopStyleColor();
@@ -143,6 +143,9 @@ void gui_screen_library(GuiState *ui)
     /* Leave the bottom strip free for the pinned status bar. */
     float reserve = PX(ui->scale, 24);
     ImGui::BeginChild("##browser", ImVec2(0, ImGui::GetContentRegionAvail().y - reserve), false);
+    float bx = ImGui::GetCursorScreenPos().x;
+    float by = ImGui::GetCursorScreenPos().y;
+    float bh = ImGui::GetContentRegionAvail().y;
 
     sidebar(ui);
     ImGui::SameLine();
@@ -151,7 +154,7 @@ void gui_screen_library(GuiState *ui)
     ImGui::SameLine();
 
     /* Centre table. */
-    ImGui::BeginChild("##libtable", ImVec2(0, 0), true, ImGuiWindowFlags_NoScrollbar);
+    ImGui::BeginChild("##libtable", ImVec2(0, 0), false, ImGuiWindowFlags_NoScrollbar);
     ImGui::Columns(7, "libcols", false);
     ImGui::TextDisabled("%s", "Path"); ImGui::NextColumn();
     ImGui::TextDisabled("%s", "Size"); ImGui::NextColumn();
@@ -198,6 +201,12 @@ void gui_screen_library(GuiState *ui)
     }
     ImGui::Columns(1);
     ImGui::EndChild();
+
+    /* Thin column separators instead of framed child windows. */
+    ImU32 line = ImGui::GetColorU32(ImGuiCol_Border);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(bx + 170, by), ImVec2(bx + 170, by + bh), line, 1.0f);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(bx + ImGui::GetContentRegionAvail().x - 240, by),
+                                        ImVec2(bx + ImGui::GetContentRegionAvail().x - 240, by + bh), line, 1.0f);
 
     ImGui::EndChild();
 }
