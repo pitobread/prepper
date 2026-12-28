@@ -292,8 +292,12 @@ void gui_screen_library(GuiState *ui)
             bool first = true;
             size_t pos = 0;
             while (pos <= r.flags.size()) {
-                size_t sc = r.flags.find(';', pos);
+                size_t sc = r.flags.find(',', pos);
                 std::string tok = r.flags.substr(pos, sc == std::string::npos ? std::string::npos : sc - pos);
+                /* trim whitespace around the token */
+                size_t b = tok.find_first_not_of(" \t");
+                size_t e = tok.find_last_not_of(" \t");
+                tok = (b == std::string::npos) ? "" : tok.substr(b, e - b + 1);
                 if (!tok.empty()) {
                     ImU32 c = UI_DIM;
                     if (tok == "clip") c = ui_sev_color(r.clip_sev);
