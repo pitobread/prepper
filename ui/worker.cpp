@@ -13,6 +13,16 @@ static const char *k_ext[] = {
     ".m4a", ".aac", ".mp4", ".wma", nullptr
 };
 
+/* Expand a leading "~" so libprepper gets a real path. */
+static std::string expand_tilde(const std::string &p)
+{
+    if (p.size() > 1 && p[0] == '~') {
+        const char *home = getenv("HOME");
+        if (home) return std::string(home) + p.substr(1);
+    }
+    return p;
+}
+
 static bool is_audio(const std::string &p)
 {
     size_t dot = p.rfind('.');
@@ -49,7 +59,8 @@ bool GuiWorker::start(GuiState *ui, const std::string &root)
         enumerate(root, &files);
 
         PPCache *cache = nullptr;
-        pp_cache_open(&cache, ui->db_path.c_str());
+        std::string dbp = expand_tilde(ui->db_path);
+        pp_cache_open(&cache, dbp.c_str());
 
         PPAuditOptions o;
         pp_audit_options_default(&o);
@@ -114,13 +125,36 @@ GuiWorker &gui_worker(void) { return g_worker; }
 
 void gui_worker_scan(GuiState *ui)
 {
-    std::string root = ui->scan_root;
+    std::string root = expand_tilde(ui->scan_root);
     if (root.empty()) {
         const char *home = getenv("HOME");
         root = home ? std::string(home) : ".";
     }
     if (!g_worker.start(ui, root))
         ui->status = "scan already running";
+}
+
+std::string gui_add_file(GuiState *ui, const std::string &path)
+{
+    std::string p = expand_tilde(path);
+    if (p.empty()) return "add: empty path";
+    struct stat st;
+    if (stat(p.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+        return "add: not a file: " + p;
+    PPCache *cache = nullptr;
+    std::string dbp = expand_tilde(ui->db_path);
+    if (pp_cache_open(&cache, dbp.c_str()) != 0) {
+        ui->status = "add: cache open failed";
+        return ui->status;
+    }
+    PPAuditOptions o;
+    pp_audit_options_default(&o);
+    o.use_cache = true;
+    PPAuditReport rep;
+    int rc = pp_audit_file(p.c_str(), &o, cache, &rep);
+    if (cache) pp_cache_close(&cache);
+    ui->status = (rc == 0) ? ("added " + p) : ("add failed (" + std::to_string(rc) + "): " + p);
+    return ui->status;
 }
 
 void gui_worker_cancel(GuiState *ui) { (void)ui; g_worker.cancel(); }

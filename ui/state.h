@@ -76,6 +76,10 @@ struct GuiState {
     GuiJob job;
     std::string scan_root;        /* root the "Scan root" button audits */
 
+    /* Add-files control (no native dialog: paste a path, audit it in). */
+    bool show_add = false;
+    std::string add_path;         /* path typed into the add-files box */
+
     /* Status line (bottom bar), cyanbox-style */
     std::string status;
 

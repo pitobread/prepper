@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <sys/stat.h>
 
 #include "prepper/decode.h"
 #include "theme.h"
@@ -101,14 +102,18 @@ static void ensure_waveform()
     g_ui.wave.clear();
     g_ui.wave_path = g_ui.inspect_path;
     g_ui.wave_rate = 0;
+    /* Only decode regular files; skip directories and huge files. */
+    struct stat st;
+    if (stat(g_ui.inspect_path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) return;
+    if (st.st_size > (int64_t)512 * 1024 * 1024) return;
     int rate = 0;
     float *mono = nullptr;
     int64_t n = 0;
-    if (pp_decode_all(g_ui.inspect_path.c_str(), &mono, &n, &rate) == 0 && mono) {
+    if (pp_decode_all(g_ui.inspect_path.c_str(), &mono, &n, &rate) == 0 && mono && n > 0) {
         g_ui.wave.assign(mono, mono + n);
         g_ui.wave_rate = rate;
-        free(mono);
     }
+    free(mono);
 }
 
 static void titlebar()
@@ -172,6 +177,11 @@ int main(int argc, char **argv)
     /* Resolve the database path and beats backend for diagnostics. */
     const char *dbp = getenv("PREPPER_DB");
     g_ui.db_path = dbp ? dbp : "~/.local/share/prepper/prepper.db";
+    /* Expand a leading ~ so libprepper/sqlite get a real path. */
+    if (g_ui.db_path.size() > 1 && g_ui.db_path[0] == '~') {
+        const char *home = getenv("HOME");
+        if (home) g_ui.db_path = std::string(home) + g_ui.db_path.substr(1);
+    }
     g_ui.beats_backend = gui_beats_backend();
     /* Prefill the scan root so "Scan root" works out of the box. */
     if (g_ui.scan_root.empty()) {

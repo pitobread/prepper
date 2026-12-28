@@ -33,5 +33,8 @@ GuiWorker &gui_worker(void);
 void gui_worker_scan(GuiState *ui);     /* scan the chosen root */
 void gui_worker_cancel(GuiState *ui);
 void gui_worker_poll(GuiState *ui);
+/* Audit a single file into the cache (the "Add files" action). Returns a
+ * status string for the status bar. */
+std::string gui_add_file(GuiState *ui, const std::string &path);
 
 #endif /* PREPPER_GUI_WORKER_H */

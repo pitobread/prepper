@@ -43,7 +43,24 @@ void gui_screen_library(GuiState *ui)
     } else {
         if (ImGui::Button("Scan root")) gui_worker_scan(ui);
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Add files...")) ui->show_add = !ui->show_add;
     (void)filter_changed;
+
+    /* Add-files row: paste a path and audit it into the cache. */
+    if (ui->show_add) {
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
+        ImGui::InputText("path##add", ui->add_path.data(), ui->add_path.size());
+        ImGui::SameLine();
+        if (ImGui::Button("Add")) {
+            gui_add_file(ui, ui->add_path);
+            ui->show_add = false;
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ui->show_add = false;
+    }
 
     ImGui::BeginChild("##libtable", ImVec2(0, 0), true,
                       ImGuiWindowFlags_NoScrollbar);
