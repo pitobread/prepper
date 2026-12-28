@@ -8,8 +8,8 @@ int main(void)
     char *dir = synth_tmpdir();
     char path[512]; snprintf(path, sizeof(path), "%s/clipped.wav", dir);
     float *s = NULL; int64_t n = 0; int rate = 44100;
-    /* 1 kHz at amplitude 1.2 clipped at 0.99: heavy flat-topping. */
-    synth_clipped(&s, &n, rate, 2.0, 1000.0, 1.2, 0.99);
+    /* 1 kHz at amplitude 1.2 clipped at 1.0: heavy hard flat-topping. */
+    synth_clipped(&s, &n, rate, 2.0, 1000.0, 1.2, 1.0);
     synth_write_wav(path, s, n, rate);
     free(s);
 
