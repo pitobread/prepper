@@ -43,6 +43,6 @@ prepper_gui = executable('prepper-gui',
     gui_sources + imgui_sources,
     include_directories: [ imgui_inc, include_directories('.'), vulkan_inc ],
     dependencies: [ libprepper_dep, sdl3_dep, vulkan_dep, sqlite3_dep,
-                    threads_dep, m_dep ],
+                    threads_dep, m_dep, libavutil ],
     install: true,
 )

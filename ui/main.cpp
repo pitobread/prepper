@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <string>
 #include <sys/stat.h>
+#include <libavutil/log.h>
 
 #include "prepper/decode.h"
 #include "theme.h"
@@ -228,6 +229,8 @@ static void statusbar()
 int main(int argc, char **argv)
 {
     (void)argc; (void)argv;
+    /* Silence the ffmpeg decoder's per-file stderr spam during scans. */
+    av_log_set_level(AV_LOG_FATAL);
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -269,6 +272,7 @@ int main(int argc, char **argv)
 
     SDL_ShowWindow(win);
     bool last_filter_empty = true;
+    bool job_was_active = false;
 
     while (!g_quit) {
         SDL_Event e;
@@ -292,9 +296,12 @@ int main(int argc, char **argv)
         g_ui.scale = gui_renderer_scale(&g_ren);
         if (g_ui.scale <= 0) g_ui.scale = 1.0f;
 
-        /* Reload the table when the filter changed or the job finished. */
+        /* Reload the table only when the filter changed or a job just
+         * finished — not every frame (that was the slowdown). */
         bool filter_empty = g_ui.filter.empty();
-        if (filter_empty != last_filter_empty || !g_ui.job.active) {
+        bool job_finished = job_was_active && !g_ui.job.active;
+        job_was_active = g_ui.job.active;
+        if (filter_empty != last_filter_empty || job_finished) {
             gui_db_load_library(g_ui.filter.c_str(), g_ui.sort_column,
                                 g_ui.sort_descending, &g_ui.rows);
             last_filter_empty = filter_empty;
