@@ -235,15 +235,25 @@ void gui_screen_library(GuiState *ui)
         ImGui::PushID(i);
         std::string name = track_name(r.path);
         if (ImGui::Selectable(name.c_str(), sel || in_multi)) {
-            ui->selection = i;
+            int mods = ImGui::GetModifiers();
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
-            if (ImGui::GetIO().KeyCtrl) {
+            if (mods & ImGuiMod_Ctrl) {
                 auto it = std::find(ui->multi.begin(), ui->multi.end(), r.id);
                 if (it != ui->multi.end()) ui->multi.erase(it);
                 else ui->multi.push_back(r.id);
+                ui->selection = i;
+            } else if (mods & ImGuiMod_Shift) {
+                int a = ui->anchor >= 0 ? ui->anchor : i;
+                ui->multi.clear();
+                for (int k = std::min(a, i); k <= std::max(a, i); k++)
+                    if (k >= 0 && k < (int)ui->rows.size())
+                        ui->multi.push_back(ui->rows[k].id);
+                ui->selection = i;
             } else {
                 ui->multi.clear();
+                ui->selection = i;
+                ui->anchor = i;
             }
         }
         if (ImGui::IsItemHovered() &&
@@ -302,18 +312,19 @@ void gui_screen_library(GuiState *ui)
     /* Right-click a row for its context menu. */
     if (ctx_id >= 0) ImGui::OpenPopup("remove_track");
     if (ImGui::BeginPopup("remove_track")) {
-        if (!ui->multi.empty()) {
-            char label[64];
-            snprintf(label, sizeof(label), "Rescan %d selected", (int)ui->multi.size());
-            if (ImGui::MenuItem(label)) {
-                std::vector<std::string> paths;
-                for (int id : ui->multi)
-                    for (const LibRow &r : ui->rows)
-                        if (r.id == id) paths.push_back(r.path);
-                gui_worker_rescan(ui, paths);
-            }
-            ImGui::Separator();
+        /* Rescan the multi-selection, or the right-clicked row if none. */
+        std::vector<int> ids = ui->multi;
+        if (ids.empty() && ctx_id >= 0) ids.push_back(ctx_id);
+        char label[64];
+        snprintf(label, sizeof(label), "Rescan %d selected", (int)ids.size());
+        if (ImGui::MenuItem(label)) {
+            std::vector<std::string> paths;
+            for (int id : ids)
+                for (const LibRow &r : ui->rows)
+                    if (r.id == id) paths.push_back(r.path);
+            gui_worker_rescan(ui, paths);
         }
+        ImGui::Separator();
         if (ImGui::MenuItem("Remove from library")) {
             gui_db_remove(ctx_id);
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
