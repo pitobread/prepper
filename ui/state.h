@@ -66,6 +66,7 @@ struct GuiState {
     std::vector<int> multi;       /* Ctrl/Shift-selected row ids for batch ops */
     int anchor = -1;              /* Shift-range anchor row index */
     int ctx_id = -1;              /* row id the open context menu targets */
+    bool ctx_open = false;        /* one-shot: open the context menu next frame */
     bool cache_hit = true;        /* indicator for the selected row */
     int category = 0;             /* sidebar filter: 0 All,1 Suspect,2 Clipped,3 Drift,4 LUFS */
 

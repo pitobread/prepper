@@ -279,6 +279,7 @@ void gui_screen_library(GuiState *ui)
             if (m.y >= row_min.y && m.y < row_max.y) {
                 ui->selection = i;
                 ui->ctx_id = r.id;
+                ui->ctx_open = true;
             }
         }
         ImGui::TableSetColumnIndex(1);
@@ -334,7 +335,7 @@ void gui_screen_library(GuiState *ui)
     ImGui::EndTable();
 
     /* Right-click a row for its context menu. */
-    if (ui->ctx_id >= 0) ImGui::OpenPopup("remove_track");
+    if (ui->ctx_open) { ui->ctx_open = false; ImGui::OpenPopup("remove_track"); }
     if (ImGui::BeginPopup("remove_track")) {
         /* Rescan the multi-selection, or the right-clicked row if none. */
         std::vector<int> ids = ui->multi;
@@ -350,7 +351,10 @@ void gui_screen_library(GuiState *ui)
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Remove from library")) {
-            gui_db_remove(ui->ctx_id);
+            std::vector<int64_t> ids;
+            for (int id : ui->multi) ids.push_back(id);
+            if (ids.empty() && ui->ctx_id >= 0) ids.push_back(ui->ctx_id);
+            for (int64_t id : ids) gui_db_remove(id);
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
                                 ui->sort_descending, &ui->rows);
             ui->selection = -1;
