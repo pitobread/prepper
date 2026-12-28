@@ -143,19 +143,37 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
         if (report->have_detect && report->detect.upscale_suspect)
             pp_cache_flag(cache, &report->key, "upscale", report->detect.severity,
                           report->detect.note);
-        if (report->have_clip && report->clip.clip_runs > 0) {
-            /* Clip rating: base + share of clipped samples + longest run. */
-            double rate = report->have_decode ? report->decode.sample_rate : 44100;
-            if (rate <= 0) rate = 44100;
-            double cr = 0.4;
-            cr += PP_MIN(0.3, (double)report->clip.clipped_samples / (rate / 20.0));
-            cr += PP_MIN(0.3, (double)report->clip.longest_run / (rate / 10.0));
+        if (report->have_clip) {
+            /* Gated clip rating: no base offset. Severity stays 0 unless the
+             * hard-clip ratio or HF crunch crosses a minimum; then edge snap,
+             * HF grit and polarity asymmetry add on top. */
+            const PPClipResult *c = &report->clip;
+            double cr = 0.0;
+            if (c->hard_ratio > 0.001 || c->hf_clip_delta_db > 6.0) {
+                cr += PP_MIN(0.5, c->hard_ratio * 20.0);
+                cr += PP_MIN(0.3, c->edge_jump_p95 * 0.3);
+                if (c->hf_clip_delta_db > 6.0)
+                    cr += PP_MIN(0.2, (c->hf_clip_delta_db - 6.0) / 20.0);
+                cr += PP_MIN(0.1, c->asymmetry * 0.1);
+            }
             cr = PP_CLAMP(cr, 0.0, 1.0);
-            char j[160];
-            snprintf(j, sizeof(j), "{\"runs\":%lld,\"samples\":%lld,\"sev\":%.2f}",
-                     (long long)report->clip.clip_runs,
-                     (long long)report->clip.clipped_samples, cr);
-            pp_cache_flag(cache, &report->key, "clip", cr, j);
+            if (c->clip_runs > 0) {
+                char j[200];
+                snprintf(j, sizeof(j),
+                         "{\"sv\":2,\"runs\":%lld,\"samples\":%lld,\"hr\":%.4f,"
+                         "\"ej\":%.2f,\"hf\":%.1f,\"as\":%.2f,\"sev\":%.2f}",
+                         (long long)c->clip_runs, (long long)c->clipped_samples,
+                         c->hard_ratio, c->edge_jump_p95, c->hf_clip_delta_db,
+                         c->asymmetry, cr);
+                pp_cache_flag(cache, &report->key, "clip", cr, j);
+            }
+            /* Hot/limited badge: ceiling plateaus but no hard clip. */
+            if (c->limited) {
+                char j[120];
+                snprintf(j, sizeof(j), "{\"sv\":2,\"ceil\":%lld}",
+                         (long long)c->ceiling_samples);
+                pp_cache_flag(cache, &report->key, "hot", 0.2, j);
+            }
         }
     }
     return 0;

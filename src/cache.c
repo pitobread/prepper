@@ -117,6 +117,10 @@ int pp_cache_open(PPCache **out, const char *path)
         sqlite3_free(err); sqlite3_close(c->db); free(c->path); free(c);
         return PP_ERROR(EIO);
     }
+    /* Drop stale clip/hot flags written before the sv:2 scoring rules. */
+    sqlite3_exec(c->db,
+        "DELETE FROM flag WHERE kind IN ('clip','hot')"
+        " AND evidence_json NOT LIKE '%\"sv\":2%';", NULL, NULL, NULL);
     *out = c;
     return 0;
 }

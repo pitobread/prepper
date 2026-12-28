@@ -9,8 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CLIP_FLOOR 0.98    /* |sample| >= this counts as clipped (-0.17 dBFS) */
-#define MIN_RUN 3          /* consecutive flat samples at the floor make a run */
+#define CEIL_FLOOR 0.98    /* limiter ceiling band starts here (-0.17 dBFS) */
+#define HARD_FLOOR 0.999   /* hard clip: essentially at full scale */
+#define MIN_RUN 3          /* consecutive flat samples make a run */
 #define FLAT_EPS 1e-3      /* consecutive samples within this are a flat top */
 
 int pp_clip_mono(const float *mono, int64_t nb, int rate, PPClipResult *out)
@@ -62,35 +63,93 @@ int pp_clip_mono(const float *mono, int64_t nb, int rate, PPClipResult *out)
     for (int64_t i = lo; i < hi; i++) dc += mono[i];
     out->dc_offset = dc / (double)(hi - lo);
 
-    /* Clip runs, clicks and pops. */
-    int64_t run = 0;
+    /* Plateau scan: flat tops at the ceiling band, split into hard clips
+     * (>=0.999) and limiter ceilings (0.98..0.999). Collect edge jumps and
+     * polarity for hard runs; mark frames that carry hard clips for the HF
+     * crunch comparison. */
+    int64_t run = 0, run_start = lo;
+    double run_abs = 0.0;
+    int64_t pos_samples = 0, neg_samples = 0;
+    size_t jcap = 8192; double *jumps = malloc(jcap * sizeof(double));
+    size_t njump = 0;
+    int64_t active = hi - lo;
+    /* Per-512-sample difference-energy frames as an HF proxy. */
+    int64_t nfr = (active + 511) / 512;
+    double *hf = nfr ? calloc((size_t)nfr, sizeof(double)) : NULL;
+    char *hf_peak = nfr ? calloc((size_t)nfr, 1) : NULL;
+
     double prev = mono[lo];
     for (int64_t i = lo + 1; i < hi; i++) {
         bool in_quiet = (i >= quiet_start && i < quiet_end);
         double a = mono[i];
-        /* A clip is a flat top: at the floor and not moving (a steep sine
-         * peak passes the floor for only a sample or two). */
-        bool flat = fabs(a - prev) < FLAT_EPS;
-        if (fabs(a) >= CLIP_FLOOR && flat && !in_quiet) {
-            run++;
-        } else {
-            if (run >= MIN_RUN) { out->clip_runs++; if (run > out->longest_run) out->longest_run = run; }
-            out->clipped_samples += run;
-            run = 0;
-        }
-        /* Click: broadband one-sample discontinuity. First difference large
-         * and the sample is not part of a clip run and not a slow ramp. */
         double diff = fabs(a - prev);
+        int64_t fr = (i - lo) / 512;
+        if (hf) hf[fr] += diff * diff;
+
+        bool flat = diff < FLAT_EPS;
+        if (fabs(a) >= CEIL_FLOOR && flat && !in_quiet) {
+            if (run == 0) run_start = i - 1;
+            run++; run_abs += fabs(a);
+        } else {
+            if (run >= MIN_RUN) {
+                double mean_abs = run_abs / run;
+                if (mean_abs >= HARD_FLOOR) {
+                    out->clip_runs++;
+                    if (run > out->longest_run) out->longest_run = run;
+                    out->clipped_samples += run;
+                    for (int64_t k = run_start; k < run_start + run; k++)
+                        if (mono[k] > 0) pos_samples++; else neg_samples++;
+                    if (hf_peak) for (int64_t k = run_start; k < run_start + run; k++)
+                        hf_peak[(k - lo) / 512] = 1;
+                    /* edge jumps into and out of the plateau */
+                    double ji = fabs(mono[run_start] - mono[run_start - 1]);
+                    double jo = fabs(a - prev);
+                    if (jumps && njump + 2 <= jcap) { jumps[njump++] = ji; jumps[njump++] = jo; }
+                } else {
+                    out->ceiling_samples += run;   /* limiter ceiling, informational */
+                }
+            }
+            run = 0; run_abs = 0.0;
+        }
+        /* Click / pop: broadband one-sample discontinuity outside runs. */
         if (!in_quiet && diff > 0.5 && run == 0) {
-            /* Distinguish click (broadband, instantaneous) from pop (DC step,
-             * low frequency): a pop moves the mean, a click does not. */
             if (fabs(a) < 0.9 && fabs(prev) < 0.9) out->clicks++;
             else out->pops++;
         }
         prev = a;
     }
-    if (run >= MIN_RUN) { out->clip_runs++; if (run > out->longest_run) out->longest_run = run; }
-    out->clipped_samples += run;
+    if (run >= MIN_RUN) {
+        double mean_abs = run_abs / run;
+        if (mean_abs >= HARD_FLOOR) {
+            out->clip_runs++;
+            if (run > out->longest_run) out->longest_run = run;
+            out->clipped_samples += run;
+        } else out->ceiling_samples += run;
+    }
+
+    out->hard_ratio = active > 0 ? (double)out->clipped_samples / active : 0.0;
+    out->limited = out->ceiling_samples > 0 && out->clip_runs == 0;
+    int64_t tot = pos_samples + neg_samples;
+    out->asymmetry = tot > 0 ? fabs(pos_samples - neg_samples) / (double)tot : 0.0;
+
+    /* p95 of edge jumps. */
+    if (jumps && njump > 0) {
+        for (size_t i = 1; i < njump; i++) { double v = jumps[i]; size_t j = i;
+            while (j > 0 && jumps[j - 1] > v) { jumps[j] = jumps[j - 1]; j--; } jumps[j] = v; }
+        out->edge_jump_p95 = jumps[(size_t)(njump * 0.95)];
+    }
+    free(jumps);
+
+    /* HF crunch: mean diff-energy on hard-clip frames vs the rest. */
+    if (hf && hf_peak) {
+        double sp = 0, so = 0; int np = 0, no = 0;
+        for (int64_t f = 0; f < nfr; f++) {
+            if (hf_peak[f]) { sp += hf[f]; np++; } else { so += hf[f]; no++; }
+        }
+        double mp = np ? sp / np : 0, mo = no ? so / no : 0;
+        out->hf_clip_delta_db = (mp > 0 && mo > 0) ? 20.0 * log10(mp / mo) : 0.0;
+    }
+    free(hf); free(hf_peak);
     return 0;
 }
 

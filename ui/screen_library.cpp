@@ -235,6 +235,7 @@ void gui_screen_library(GuiState *ui)
                     ImU32 c = UI_DIM;
                     if (tok == "clip") c = ui_sev_color(r.clip_sev);
                     else if (tok == "upscale") c = ui_sev_color(r.upscale_sev);
+                    else if (tok == "hot") c = UI_PLAY;   /* limited, not clipped */
                     if (!first) ImGui::SameLine(0, 6);
                     ImGui::PushStyleColor(ImGuiCol_Text, c);
                     ImGui::TextUnformatted(tok.c_str());

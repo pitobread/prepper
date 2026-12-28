@@ -19,9 +19,15 @@ extern "C" {
 #include "prepper/prepper.h"
 
 typedef struct PPClipResult {
-    int64_t clip_runs;          /* runs of >=3 consecutive samples at peak */
-    int64_t clipped_samples;    /* total samples at or above the clip floor */
-    int64_t longest_run;        /* longest single clip run */
+    int64_t clip_runs;          /* hard-clip runs (>=3 flat samples at >=0.999) */
+    int64_t clipped_samples;    /* total hard-clipped samples */
+    int64_t longest_run;        /* longest single hard-clip run */
+    int64_t ceiling_samples;    /* samples on 0.98..0.999 limiter plateaus */
+    double  hard_ratio;         /* hard-clipped samples / active samples */
+    double  edge_jump_p95;      /* 95th pct of |jump| into/out of hard plateaus */
+    double  hf_clip_delta_db;   /* HF crunch on peak frames vs surrounding frames */
+    double  asymmetry;          /* positive-vs-negative hard-clip imbalance 0..1 */
+    bool    limited;            /* ceiling plateaus but no hard clip (hot/limited) */
     double  sample_peak_dbfs;   /* max |sample| in dBFS */
     double  true_peak_dbtp;     /* 4x oversampled peak in dBTP */
     double  crest_db;           /* peak / RMS in dB */
