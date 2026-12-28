@@ -222,10 +222,29 @@ void gui_screen_library(GuiState *ui)
         char mb[32]; snprintf(mb, sizeof(mb), "%lld", (long long)(r.mtime_ns / 1000000000));
         ImGui::TextUnformatted(mb);
         ImGui::TableSetColumnIndex(3);
-        ImU32 fc = r.flags.empty() ? UI_FAINT : ui_sev_color(r.flag_severity);
-        ImGui::PushStyleColor(ImGuiCol_Text, fc);
-        ImGui::TextUnformatted(r.flags.empty() ? "-" : r.flags.c_str());
-        ImGui::PopStyleColor();
+        if (r.flags.empty()) {
+            ImGui::TextUnformatted("-");
+        } else {
+            /* Each flag token in its own band colour. */
+            bool first = true;
+            size_t pos = 0;
+            while (pos <= r.flags.size()) {
+                size_t sc = r.flags.find(';', pos);
+                std::string tok = r.flags.substr(pos, sc == std::string::npos ? std::string::npos : sc - pos);
+                if (!tok.empty()) {
+                    ImU32 c = UI_DIM;
+                    if (tok == "clip") c = ui_sev_color(r.clip_sev);
+                    else if (tok == "upscale") c = ui_sev_color(r.upscale_sev);
+                    if (!first) ImGui::SameLine(0, 6);
+                    ImGui::PushStyleColor(ImGuiCol_Text, c);
+                    ImGui::TextUnformatted(tok.c_str());
+                    ImGui::PopStyleColor();
+                    first = false;
+                }
+                if (sc == std::string::npos) break;
+                pos = sc + 1;
+            }
+        }
         ImGui::TableSetColumnIndex(4);
         char lb[32];
         if (r.has_lufs) snprintf(lb, sizeof(lb), "%+.1f", r.gain_db);
