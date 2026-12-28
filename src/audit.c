@@ -125,10 +125,15 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
             pp_cache_store(cache, &report->key, "decode", j);
         }
         if (report->have_detect) {
-            char j[256];
-            snprintf(j, sizeof(j), "{\"lp\":%.0f,\"lpc\":%.2f,\"pre\":%.2f,\"snr\":%.1f}",
+            char j[320];
+            snprintf(j, sizeof(j),
+                     "{\"sv\":2,\"lp\":%.0f,\"lpc\":%.2f,\"pre\":%.2f,\"snr\":%.1f,"
+                     "\"duty\":%.2f,\"step\":%.1f,\"dhi\":%.1f,\"mm\":%d,\"sev\":%.2f}",
                      report->detect.lowpass_hz, report->detect.lowpass_conf,
-                     report->detect.preecho_ratio, report->detect.snr_db);
+                     report->detect.preecho_ratio, report->detect.snr_db,
+                     report->detect.duty_cycle, report->detect.step_db,
+                     report->detect.hi_snr_delta_db, report->detect.codec_mismatch ? 1 : 0,
+                     report->detect.severity);
             pp_cache_store(cache, &report->key, "detect", j);
         }
         if (report->have_loudness)
@@ -136,7 +141,7 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
         if (report->have_drift)
             pp_cache_drift(cache, &report->key, &report->drift);
         if (report->have_detect && report->detect.upscale_suspect)
-            pp_cache_flag(cache, &report->key, "upscale", report->detect.confidence,
+            pp_cache_flag(cache, &report->key, "upscale", report->detect.severity,
                           report->detect.note);
         if (report->have_clip && report->clip.clip_runs > 0) {
             char j[128];

@@ -194,7 +194,81 @@ static double detect_preecho(const Spectrogram *s, double rate)
     return ratio_sum / cnt;
 }
 
-int pp_detect_mono(const float *mono, int64_t nb, int rate, PPDetectResult *out)
+/* Per-frame RMS in dBFS, used to silence-mask the metrics. */
+static double *frame_rms_db(const float *mono, int64_t nb, int nb_frames)
+{
+    double *rms = calloc((size_t)nb_frames, sizeof(double));
+    if (!rms) return NULL;
+    for (int f = 0; f < nb_frames; f++) {
+        int64_t off = (int64_t)f * HOP;
+        double acc = 0.0;
+        for (int i = 0; i < FFT_SIZE && off + i < nb; i++) acc += (double)mono[off + i] * mono[off + i];
+        double r = sqrt(acc / FFT_SIZE);
+        rms[f] = r > 1e-9 ? 20.0 * log10(r) : -120.0;
+    }
+    return rms;
+}
+
+/* Fraction of non-silent frames that still show the shelf at `cut_hz`. */
+static double detect_duty(const Spectrogram *s, const double *rms_db,
+                          double cut_hz)
+{
+    if (s->nb_frames < 4 || cut_hz <= 0) return 0.0;
+    int kc = (int)(cut_hz / s->bin_hz);
+    int active = 0, shelf = 0;
+    for (int f = 0; f < s->nb_frames; f++) {
+        if (rms_db[f] < -55.0) continue;          /* silence-masked */
+        active++;
+        const double *row = s->mag + (size_t)f * s->bins;
+        double lo = 0, hi = 0;
+        for (int k = 0; k < kc && k < s->bins; k++) lo += row[k] * row[k];
+        for (int k = kc + 1; k < s->bins; k++) hi += row[k] * row[k];
+        if (lo > 1e-9 && hi < 0.1 * lo) shelf++;
+    }
+    return active ? (double)shelf / active : 0.0;
+}
+
+/* Shelf-edge step and high-band SNR delta from the mean spectrum. */
+static void detect_step(const Spectrogram *s, double cut_hz,
+                        double *step_db, double *hi_delta_db)
+{
+    *step_db = 0; *hi_delta_db = 0;
+    if (cut_hz <= 0) return;
+    double *mean = calloc((size_t)s->bins, sizeof(double));
+    if (!mean) return;
+    for (int f = 0; f < s->nb_frames; f++) {
+        const double *row = s->mag + (size_t)f * s->bins;
+        for (int k = 0; k < s->bins; k++) mean[k] += row[k];
+    }
+    for (int k = 0; k < s->bins; k++) mean[k] /= s->nb_frames ? s->nb_frames : 1;
+    int kc = (int)(cut_hz / s->bin_hz);
+    int b0 = PP_MAX(0, kc - (int)(3000.0 / s->bin_hz));
+    int b1 = PP_MAX(b0 + 1, kc - (int)(500.0 / s->bin_hz));
+    int a0 = PP_MIN(s->bins, kc + (int)(1000.0 / s->bin_hz));
+    int a1 = PP_MIN(s->bins, kc + (int)(4000.0 / s->bin_hz));
+    /* Median of each band. */
+    double *tmp = malloc(sizeof(double) * (size_t)(b1 - b0 > a1 - a0 ? b1 - b0 : a1 - a0));
+    double mb = 0, ma = 0;
+    if (tmp && b1 > b0) {
+        for (int k = b0; k < b1; k++) tmp[k - b0] = mean[k];
+        /* insertion sort small band */
+        for (int i = 1; i < b1 - b0; i++) { double v = tmp[i]; int j = i - 1;
+            while (j >= 0 && tmp[j] > v) { tmp[j + 1] = tmp[j]; j--; } tmp[j + 1] = v; }
+        mb = tmp[(b1 - b0) / 2];
+    }
+    if (tmp && a1 > a0) {
+        for (int k = a0; k < a1; k++) tmp[k - a0] = mean[k];
+        for (int i = 1; i < a1 - a0; i++) { double v = tmp[i]; int j = i - 1;
+            while (j >= 0 && tmp[j] > v) { tmp[j + 1] = tmp[j]; j--; } tmp[j + 1] = v; }
+        ma = tmp[(a1 - a0) / 2];
+    }
+    free(tmp); free(mean);
+    if (mb > 1e-9) *step_db = 20.0 * log10(mb / (ma > 1e-9 ? ma : 1e-9));
+    if (mb > 1e-9 && ma > 1e-9) *hi_delta_db = 20.0 * log10(ma / mb); /* negative step */
+}
+
+int pp_detect_mono_ctx(const float *mono, int64_t nb, int rate,
+                       const PPDecodeInfo *info, PPDetectResult *out)
 {
     if (!mono || !out || rate <= 0) return PP_ERROR(EINVAL);
     memset(out, 0, sizeof(*out));
@@ -210,6 +284,11 @@ int pp_detect_mono(const float *mono, int64_t nb, int rate, PPDetectResult *out)
     out->preecho_ratio = detect_preecho(&s, rate);
     out->preecho_conf = PP_CLAMP(out->preecho_ratio * 2.0, 0.0, 0.9);
 
+    double *rms_db = frame_rms_db(mono, nb, s.nb_frames);
+    out->duty_cycle = rms_db ? detect_duty(&s, rms_db, out->lowpass_hz) : 0.0;
+    free(rms_db);
+    detect_step(&s, out->lowpass_hz, &out->step_db, &out->hi_snr_delta_db);
+
     /* Noise floor: 10th percentile of per-bin mean magnitude. */
     double *mean = calloc((size_t)s.bins, sizeof(double));
     if (!mean) { spectrogram_free(&s); return PP_ERROR(ENOMEM); }
@@ -224,7 +303,6 @@ int pp_detect_mono(const float *mono, int64_t nb, int rate, PPDetectResult *out)
         while (j >= 0 && sorted[j] > v) { sorted[j + 1] = sorted[j]; j--; } sorted[j + 1] = v; }
     out->noise_floor_dbfs = pp_dbfs(sorted[s.bins / 10]);
     free(sorted);
-    /* Signal band: 100 Hz..8 kHz mean. */
     int k100 = (int)(100.0 / s.bin_hz), k8k = (int)(8000.0 / s.bin_hz);
     double sig = 0.0; int n = 0;
     for (int k = k100; k < PP_MIN(k8k, s.bins); k++) { sig += mean[k]; n++; }
@@ -233,27 +311,64 @@ int pp_detect_mono(const float *mono, int64_t nb, int rate, PPDetectResult *out)
                 ? 20.0 * log10(sig) - out->noise_floor_dbfs : 0.0;
     free(mean);
 
-    /* Combined verdict. */
-    double c = 0.0;
-    if (out->lowpass_hz > 0) c += 0.5 * out->lowpass_conf;
-    if (out->preecho_ratio > 0.15) c += 0.3;
-    if (out->noise_floor_dbfs > -60.0) c += 0.2;
+    /* Codec context: does the container promise more than the spectrum shows? */
+    if (info && out->lowpass_hz > 0) {
+        bool lossless = !strcmp(info->container, "flac") || !strcmp(info->container, "wav") ||
+                        !strcmp(info->container, "aiff") || !strncmp(info->codec, "pcm", 3);
+        if (lossless && rate >= 44100 && out->lowpass_hz >= 14500 && out->lowpass_hz <= 19500)
+            out->codec_mismatch = true;
+        else if (!strcmp(info->codec, "mp3") && info->nominal_bitrate_bps >= 256000 &&
+                 out->lowpass_hz <= 17000)
+            out->codec_mismatch = true;   /* 320k should not be capped at 16k */
+    }
+
+    /* Gated, multiplicative confidence: the shelf is the gate; a second
+     * independent cue (persistence, sharp step, dead high band) scales it. */
+    double c = out->lowpass_conf;                 /* gate */
+    if (out->lowpass_hz <= 0) c = 0.0;
+    if (out->duty_cycle < 0.7) c *= 0.4 + 0.6 * (out->duty_cycle / 0.7);
+    if (out->step_db >= 12.0) c += 0.15;
+    else if (out->step_db < 8.0) c *= 0.7;
+    if (out->hi_snr_delta_db <= -12.0) c += 0.15; /* strong negative step */
+    /* Noise floor only counts when the high band is truly dead above the shelf
+     * (vinyl hiss extends higher than MP3 shelves, so gate on hi-band absence). */
+    if (out->noise_floor_dbfs > -60.0 && out->hi_snr_delta_db <= -18.0) c += 0.1;
+    if (out->preecho_ratio > 0.15) c += 0.1;      /* independent MDCT cue */
     out->confidence = PP_CLAMP(c, 0.0, 1.0);
-    out->upscale_suspect = out->confidence >= 0.5;
+    out->upscale_suspect = out->lowpass_hz > 0 && out->confidence >= 0.5;
+
+    /* Severity is damage weight, separate from confidence. */
+    double sev = 0.35 + 0.25 * (out->codec_mismatch ? 1.0 : 0.0)
+               + 0.3 * out->duty_cycle + (out->step_db >= 12.0 ? 0.1 : 0.0);
+    out->severity = PP_CLAMP(sev, 0.0, 1.0);
+
     snprintf(out->note, sizeof(out->note),
-             "lp=%.0fHz(%.2f) pre=%.2f snr=%.1fdB floor=%.1fdB",
-             out->lowpass_hz, out->lowpass_conf, out->preecho_ratio,
-             out->snr_db, out->noise_floor_dbfs);
+             "lp=%.0fHz(%.2f) duty=%.2f step=%.1f dHi=%.1f pre=%.2f%s",
+             out->lowpass_hz, out->lowpass_conf, out->duty_cycle, out->step_db,
+             out->hi_snr_delta_db, out->preecho_ratio,
+             out->codec_mismatch ? " MISMATCH" : "");
     spectrogram_free(&s);
     return 0;
 }
 
+int pp_detect_mono(const float *mono, int64_t nb, int rate, PPDetectResult *out)
+{
+    return pp_detect_mono_ctx(mono, nb, rate, NULL, out);
+}
+
 int pp_detect_file(const char *path, PPDetectResult *out)
 {
-    float *mono = NULL; int64_t nb = 0; int rate = 0;
-    int r = pp_decode_all(path, &mono, &nb, &rate);
-    if (r < 0) return r;
-    r = pp_detect_mono(mono, nb, rate, out);
+    PPDecode *d = NULL;
+    if (pp_decode_open(&d, path) != 0) return PP_ERROR(EINVAL);
+    const PPDecodeInfo *info = pp_decode_info(d);
+    int rate = info->sample_rate;
+    int64_t cap = info->nb_samples > 0 ? info->nb_samples : 1 << 20;
+    float *mono = malloc(sizeof(float) * (size_t)cap);
+    if (!mono) { pp_decode_close(&d); return PP_ERROR(ENOMEM); }
+    int64_t got = pp_decode_read(d, mono, cap);
+    pp_decode_close(&d);
+    if (got <= 0) { free(mono); return PP_ERROR(EINVAL); }
+    int r = pp_detect_mono_ctx(mono, got, rate, info, out);
     free(mono);
     return r;
 }
