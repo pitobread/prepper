@@ -7,10 +7,12 @@
 #include "prepper/beats.h"
 
 static sqlite3 *g_db = nullptr;
+static std::string g_db_path;
 
 bool gui_db_open(const char *path, std::string *err)
 {
     if (g_db) { gui_db_close(); }
+    g_db_path = path ? path : "";
     /* Read-only URI so a concurrent WAL writer never blocks the table. */
     std::string uri = std::string("file:") + (path ? path : "") + "?mode=ro";
     int rc = sqlite3_open_v2(uri.c_str(), &g_db,
@@ -27,6 +29,21 @@ bool gui_db_open(const char *path, std::string *err)
 void gui_db_close(void)
 {
     if (g_db) { sqlite3_close(g_db); g_db = nullptr; }
+}
+
+bool gui_db_remove(int64_t id)
+{
+    if (g_db_path.empty()) return false;
+    sqlite3 *w = nullptr;
+    if (sqlite3_open(g_db_path.c_str(), &w) != SQLITE_OK) { if (w) sqlite3_close(w); return false; }
+    sqlite3_busy_timeout(w, 250);
+    sqlite3_stmt *st = nullptr;
+    /* file_cache cascade removes flag/lufs/drift rows. */
+    bool ok = sqlite3_prepare_v2(w, "DELETE FROM file_cache WHERE id=?;", -1, &st, nullptr) == SQLITE_OK;
+    if (ok) { sqlite3_bind_int64(st, 1, id); ok = sqlite3_step(st) == SQLITE_DONE; }
+    if (st) sqlite3_finalize(st);
+    sqlite3_close(w);
+    return ok;
 }
 
 const char *gui_beats_backend(void)

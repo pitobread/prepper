@@ -100,6 +100,12 @@ static void infopanel(GuiState *ui)
     rating_line("Clip", r->has_clip_flag, r->clip_sev);
     rating_line("Upscale", r->has_upscale_flag, r->upscale_sev);
     ImGui::Text("Cache     %s", (r->has_decode || r->has_lufs) ? "hit" : "miss");
+    if (ImGui::Button("Remove from library")) {
+        gui_db_remove(r->id);
+        gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                            ui->sort_descending, &ui->rows);
+        ui->selection = -1;
+    }
     ImGui::EndChild();
 }
 
@@ -268,6 +274,15 @@ void gui_screen_library(GuiState *ui)
         ImGui::PopID();
     }
     ImGui::EndTable();
+
+    /* Delete key removes the selected track. */
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete) && ui->selection >= 0 &&
+        ui->selection < (int)ui->rows.size()) {
+        gui_db_remove(ui->rows[ui->selection].id);
+        gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                            ui->sort_descending, &ui->rows);
+        ui->selection = -1;
+    }
 
     ImGui::EndChild();
 }

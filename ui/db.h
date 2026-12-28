@@ -21,6 +21,9 @@ void gui_db_close(void);
 int gui_db_load_library(const char *filter, int sort_column, bool descending,
                         std::vector<LibRow> *out);
 
+/* Delete a track (and its cached flags/lufs/drift) by file_cache id. */
+bool gui_db_remove(int64_t id);
+
 /* The beats backend prepper was built with, for the diagnostics line. */
 const char *gui_beats_backend(void);
 
