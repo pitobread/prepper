@@ -36,5 +36,8 @@ void gui_worker_poll(GuiState *ui);
 /* Audit a single file into the cache (the "Add files" action). Returns a
  * status string for the status bar. */
 std::string gui_add_file(GuiState *ui, const std::string &path);
+/* Open the desktop's native file picker (zenity/kdialog); returns the chosen
+ * path or "" if cancelled/unavailable. */
+std::string gui_browse_file(const char *title);
 
 #endif /* PREPPER_GUI_WORKER_H */

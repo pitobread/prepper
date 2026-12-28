@@ -43,7 +43,16 @@ void gui_screen_library(GuiState *ui)
         if (ImGui::Button("Scan root")) gui_worker_scan(ui);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Add files...")) ui->show_add = !ui->show_add;
+    if (ImGui::Button("Add files...")) {
+        std::string picked = gui_browse_file("Add audio file");
+        if (!picked.empty()) {
+            gui_add_file(ui, picked);
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+        } else {
+            ui->show_add = !ui->show_add;   /* no native picker: inline box */
+        }
+    }
     (void)filter_changed;
 
     /* Add-files row: paste a path and audit it into the cache. */

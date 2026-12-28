@@ -134,6 +134,32 @@ void gui_worker_scan(GuiState *ui)
         ui->status = "scan already running";
 }
 
+std::string gui_browse_file(const char *title)
+{
+    /* Try the common native pickers in order; first non-empty line wins. */
+    const char *cmds[] = {
+        "zenity --file-selection --title='\"%s\"' 2>/dev/null",
+        "kdialog --getopenfilename '' --title '%s' 2>/dev/null",
+        nullptr
+    };
+    char cmd[512];
+    for (const char **c = cmds; *c; ++c) {
+        snprintf(cmd, sizeof(cmd), *c, title ? title : "Select file");
+        FILE *f = popen(cmd, "r");
+        if (!f) continue;
+        char line[4096];
+        std::string out;
+        if (fgets(line, sizeof(line), f)) {
+            size_t n = strlen(line);
+            while (n && (line[n-1] == '\n' || line[n-1] == '\r')) line[--n] = 0;
+            out = line;
+        }
+        pclose(f);
+        if (!out.empty()) return out;
+    }
+    return "";
+}
+
 std::string gui_add_file(GuiState *ui, const std::string &path)
 {
     std::string p = expand_tilde(path);
