@@ -99,8 +99,8 @@ inline bool gui_input_text(const char *label, const char *hint,
         return 0;
     };
     bool ch = hint
-        ? ImGui::InputTextWithHint(label, hint, s.data(), (int)s.size() + 1, cb, &c)
-        : ImGui::InputText(label, s.data(), (int)s.size() + 1, cb, &c);
+        ? ImGui::InputTextWithHint(label, hint, s.data(), (int)s.size() + 1, 0, cb, &c)
+        : ImGui::InputText(label, s.data(), (int)s.size() + 1, 0, cb, &c);
     return ch;
 }
 
