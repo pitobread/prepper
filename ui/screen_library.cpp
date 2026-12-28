@@ -220,6 +220,7 @@ void gui_screen_library(GuiState *ui)
         specs->SpecsDirty = false;
     }
 
+    int ctx_id = -1;
     for (int i = 0; i < (int)ui->rows.size(); ++i) {
         const LibRow &r = ui->rows[i];
         if (!in_category(r, ui->category)) continue;
@@ -233,6 +234,11 @@ void gui_screen_library(GuiState *ui)
             ui->selection = i;
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
+        }
+        if (ImGui::IsItemHovered() &&
+            ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
+            ui->selection = i;
+            ctx_id = r.id;
         }
         ImGui::TableSetColumnIndex(1);
         char sb[32]; ImGui::TextUnformatted(fmt_size(r.size, sb, sizeof(sb)));
@@ -281,6 +287,18 @@ void gui_screen_library(GuiState *ui)
         ImGui::PopID();
     }
     ImGui::EndTable();
+
+    /* Right-click a row for its context menu. */
+    if (ctx_id >= 0) ImGui::OpenPopup("remove_track");
+    if (ImGui::BeginPopup("remove_track")) {
+        if (ImGui::MenuItem("Remove from library")) {
+            gui_db_remove(ctx_id);
+            gui_db_load_library(ui->filter.c_str(), ui->sort_column,
+                                ui->sort_descending, &ui->rows);
+            ui->selection = -1;
+        }
+        ImGui::EndPopup();
+    }
 
     /* Delete key removes the selected track. */
     if (ImGui::IsKeyPressed(ImGuiKey_Delete) && ui->selection >= 0 &&
