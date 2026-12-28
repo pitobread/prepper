@@ -63,7 +63,9 @@ int gui_db_load_library(const char *filter, int sort_column, bool descending,
         " (SELECT max(severity) FROM flag WHERE file_id=fc.id), "
         " lt.integrated_lufs, lt.lra, lt.true_peak_dbtp, lt.gain_db, lt.file_id IS NOT NULL,"
         " d.bpm, d.drift_bpm_total, d.wow_cents, d.flutter_cents, d.phase_error_beats,"
-        " d.intentional_shifts, d.verdict, d.file_id IS NOT NULL"
+        " d.intentional_shifts, d.verdict, d.file_id IS NOT NULL,"
+        " (SELECT severity FROM flag WHERE file_id=fc.id AND kind='clip'),"
+        " (SELECT severity FROM flag WHERE file_id=fc.id AND kind='upscale')"
         " FROM file_cache fc"
         " LEFT JOIN lufs_target lt ON lt.file_id=fc.id"
         " LEFT JOIN drift d ON d.file_id=fc.id"
@@ -97,6 +99,10 @@ int gui_db_load_library(const char *filter, int sort_column, bool descending,
         r.has_beats = sqlite3_column_int(st, 10) != 0;
         r.flags = col_text(st, 11);
         r.flag_severity = sqlite3_column_double(st, 12);
+        r.has_clip_flag = sqlite3_column_type(st, 26) != SQLITE_NULL;
+        r.clip_sev = r.has_clip_flag ? sqlite3_column_double(st, 26) : 0.0;
+        r.has_upscale_flag = sqlite3_column_type(st, 27) != SQLITE_NULL;
+        r.upscale_sev = r.has_upscale_flag ? sqlite3_column_double(st, 27) : 0.0;
         r.integrated_lufs = sqlite3_column_double(st, 13);
         r.lra = sqlite3_column_double(st, 14);
         r.true_peak_dbtp = sqlite3_column_double(st, 15);

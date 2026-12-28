@@ -23,6 +23,9 @@ struct LibRow {
     /* flags (semicolon-joined kinds) and worst severity */
     std::string flags;
     double flag_severity;
+    /* per-kind severities for the info panel */
+    double clip_sev;    bool has_clip_flag;
+    double upscale_sev; bool has_upscale_flag;
     /* loudness */
     double integrated_lufs, lra, true_peak_dbtp, gain_db;
     bool has_lufs;

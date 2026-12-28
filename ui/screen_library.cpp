@@ -83,14 +83,16 @@ static void infopanel(GuiState *ui)
         ImGui::Text("Verdict   %s", r->verdict.empty() ? "-" : r->verdict.c_str());
     } else ImGui::TextDisabled("No drift cached.");
     ImGui::Text("Flags     %s", r->flags.empty() ? "-" : r->flags.c_str());
-    if (!r->flags.empty()) {
-        ImGui::Text("Rating    "); ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, ui_sev_color(r->flag_severity));
-        const char *band = r->flag_severity < 0.70 ? "low"
-                         : r->flag_severity < 0.85 ? "medium" : "high";
-        ImGui::Text("%d%% (%s)", (int)(r->flag_severity * 100.0 + 0.5), band);
+    auto rating_line = [](const char *label, bool has, double sev) {
+        if (!has) return;
+        ImGui::Text("%-9s", label); ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, ui_sev_color(sev));
+        const char *band = sev < 0.70 ? "low" : sev < 0.85 ? "medium" : "high";
+        ImGui::Text("%d%% (%s)", (int)(sev * 100.0 + 0.5), band);
         ImGui::PopStyleColor();
-    }
+    };
+    rating_line("Clip", r->has_clip_flag, r->clip_sev);
+    rating_line("Upscale", r->has_upscale_flag, r->upscale_sev);
     ImGui::Text("Cache     %s", (r->has_decode || r->has_lufs) ? "hit" : "miss");
     ImGui::EndChild();
 }
