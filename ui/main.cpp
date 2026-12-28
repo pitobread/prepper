@@ -229,6 +229,8 @@ static void statusbar()
     } else if (!g_ui.status.empty()) {
         dl->AddText(ImVec2(p.x + PX(g_ui.scale, 8), ty), UI_DIM, g_ui.status.c_str());
     }
+    /* Satisfy ImGui's SetCursorScreenPos boundary check. */
+    ImGui::Dummy(ImVec2(0, h));
 }
 
 int main(int argc, char **argv)
