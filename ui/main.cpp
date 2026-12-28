@@ -200,6 +200,9 @@ static void deck()
 static void statusbar()
 {
     float h = PX(g_ui.scale, 22);
+    /* Pin to the bottom of the main window, not after the screen content. */
+    float wy = ImGui::GetMainViewport()->Size.y;
+    ImGui::SetCursorScreenPos(ImVec2(0, wy - h));
     ImVec2 p = ImGui::GetCursorScreenPos();
     float W = ImGui::GetContentRegionAvail().x;
     ImDrawList *dl = ImGui::GetWindowDrawList();
