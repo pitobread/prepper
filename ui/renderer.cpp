@@ -163,7 +163,9 @@ bool gui_renderer_begin(GuiRenderer *r)
     rpi.pClearValues = &clear;
     vkCmdBeginRenderPass(f.CommandBuffer, &rpi, VK_SUBPASS_CONTENTS_INLINE);
 
+    ImGui_ImplSDL3_NewFrame();
     ImGui_ImplVulkan_NewFrame();
+    ImGui::NewFrame();
     return true;
 }
 
@@ -173,6 +175,7 @@ void gui_renderer_end(GuiRenderer *r)
     ImGui_ImplVulkanH_FrameSemaphores &sem =
         r->wd.FrameSemaphores[r->wd.SemaphoreIndex];
 
+    ImGui::Render();
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), f.CommandBuffer,
                                     r->wd.Pipeline);
     vkCmdEndRenderPass(f.CommandBuffer);
