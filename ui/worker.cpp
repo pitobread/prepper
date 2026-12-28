@@ -54,14 +54,20 @@ static void enumerate(const std::string &dir, std::vector<std::string> *out)
 
 bool GuiWorker::start(GuiState *ui, const std::string &root)
 {
+    auto files = std::make_shared<std::vector<std::string>>();
+    enumerate(root, files.get());
+    return start_paths(ui, *files, root);
+}
+
+bool GuiWorker::start_paths(GuiState *ui, std::vector<std::string> files_,
+                            const std::string &root)
+{
     if (running.exchange(true)) return false;   /* already running */
     this->ui = ui;
     cancel_requested = false;
     next = 0;
 
-    /* Enumerate first so the pool knows the total. */
-    auto files = std::make_shared<std::vector<std::string>>();
-    enumerate(root, files.get());
+    auto files = std::make_shared<std::vector<std::string>>(std::move(files_));
 
     const char *env = getenv("PREPPER_SCAN_JOBS");
     jobs = env && atoi(env) > 0 ? atoi(env) : 4;
@@ -70,7 +76,7 @@ bool GuiWorker::start(GuiState *ui, const std::string &root)
         std::lock_guard<std::mutex> g(mtx);
         ui->job.active = true;
         ui->job.cancel = false;
-        ui->job.root = root;
+        ui->job.root = root.empty() ? "selection" : root;
         ui->job.total = (int)files->size();
         ui->job.done = 0;
         ui->job.progress = 0.0;
@@ -132,6 +138,15 @@ void GuiWorker::stop()
 
 static GuiWorker g_worker;
 GuiWorker &gui_worker(void) { return g_worker; }
+
+void gui_worker_rescan(GuiState *ui, const std::vector<std::string> &paths)
+{
+    if (paths.empty()) { ui->status = "rescan: nothing selected"; return; }
+    if (!g_worker.start_paths(ui, paths))
+        ui->status = "scan already running";
+    else
+        ui->status = "rescanning " + std::to_string(paths.size()) + " track(s)";
+}
 
 void gui_worker_scan(GuiState *ui)
 {

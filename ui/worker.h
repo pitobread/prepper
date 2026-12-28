@@ -23,6 +23,9 @@ struct GuiWorker {
 
     /* Start a scan of `root`. Returns false if one is already running. */
     bool start(GuiState *ui, const std::string &root);
+    /* Audit an explicit list of files (multi-select rescan). */
+    bool start_paths(GuiState *ui, std::vector<std::string> files,
+                     const std::string &root = "");
     /* Request cancellation; the workers stop after the current file. */
     void cancel();
     /* Join if finished. Call each frame; returns true when idle. */
@@ -33,6 +36,7 @@ struct GuiWorker {
 /* Process-wide worker + the actions the screens call. */
 GuiWorker &gui_worker(void);
 void gui_worker_scan(GuiState *ui);     /* scan the chosen root */
+void gui_worker_rescan(GuiState *ui, const std::vector<std::string> &paths);
 void gui_worker_cancel(GuiState *ui);
 void gui_worker_poll(GuiState *ui);
 /* Audit a single file into the cache (the "Add files" action). Returns a

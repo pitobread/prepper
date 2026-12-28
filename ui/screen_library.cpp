@@ -7,6 +7,7 @@
 #include "db.h"
 #include "worker.h"
 #include <imgui.h>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -225,15 +226,25 @@ void gui_screen_library(GuiState *ui)
         const LibRow &r = ui->rows[i];
         if (!in_category(r, ui->category)) continue;
         bool sel = (i == ui->selection);
+        bool in_multi = false;
+        for (int m : ui->multi) if (m == r.id) { in_multi = true; break; }
         ImGui::TableNextRow();
-        if (sel) ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
+        if (sel || in_multi)
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ImGui::GetColorU32(ImGuiCol_Header));
         ImGui::TableSetColumnIndex(0);
         ImGui::PushID(i);
         std::string name = track_name(r.path);
-        if (ImGui::Selectable(name.c_str(), sel)) {
+        if (ImGui::Selectable(name.c_str(), sel || in_multi)) {
             ui->selection = i;
             ui->inspect_path = r.path;
             ui->cache_hit = r.has_decode || r.has_lufs || r.has_drift;
+            if (ImGui::GetIO().KeyCtrl) {
+                auto it = std::find(ui->multi.begin(), ui->multi.end(), r.id);
+                if (it != ui->multi.end()) ui->multi.erase(it);
+                else ui->multi.push_back(r.id);
+            } else {
+                ui->multi.clear();
+            }
         }
         if (ImGui::IsItemHovered() &&
             ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
@@ -291,11 +302,24 @@ void gui_screen_library(GuiState *ui)
     /* Right-click a row for its context menu. */
     if (ctx_id >= 0) ImGui::OpenPopup("remove_track");
     if (ImGui::BeginPopup("remove_track")) {
+        if (!ui->multi.empty()) {
+            char label[64];
+            snprintf(label, sizeof(label), "Rescan %d selected", (int)ui->multi.size());
+            if (ImGui::MenuItem(label)) {
+                std::vector<std::string> paths;
+                for (int id : ui->multi)
+                    for (const LibRow &r : ui->rows)
+                        if (r.id == id) paths.push_back(r.path);
+                gui_worker_rescan(ui, paths);
+            }
+            ImGui::Separator();
+        }
         if (ImGui::MenuItem("Remove from library")) {
             gui_db_remove(ctx_id);
             gui_db_load_library(ui->filter.c_str(), ui->sort_column,
                                 ui->sort_descending, &ui->rows);
             ui->selection = -1;
+            ui->multi.clear();
         }
         ImGui::EndPopup();
     }

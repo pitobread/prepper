@@ -63,6 +63,7 @@ struct GuiState {
     int sort_column = 0;
     bool sort_descending = false;
     int selection = -1;           /* index into rows */
+    std::vector<int> multi;       /* Ctrl-clicked row ids for batch ops */
     bool cache_hit = true;        /* indicator for the selected row */
     int category = 0;             /* sidebar filter: 0 All,1 Suspect,2 Clipped,3 Drift,4 LUFS */
 
