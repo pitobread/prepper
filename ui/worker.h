@@ -13,15 +13,17 @@
 #include "state.h"
 
 struct GuiWorker {
-    std::thread th;
+    std::vector<std::thread> ths;   /* scan pool */
     std::mutex mtx;                 /* guards job */
     std::atomic<bool> running{false};
     std::atomic<bool> cancel_requested{false};
+    std::atomic<int> next{0};       /* next file index in the queue */
     GuiState *ui = nullptr;
+    int jobs = 4;                   /* parallel auditors, cyanbox-style */
 
     /* Start a scan of `root`. Returns false if one is already running. */
     bool start(GuiState *ui, const std::string &root);
-    /* Request cancellation; the worker stops after the current file. */
+    /* Request cancellation; the workers stop after the current file. */
     void cancel();
     /* Join if finished. Call each frame; returns true when idle. */
     bool poll();
