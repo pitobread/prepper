@@ -78,6 +78,36 @@ int pp_audit_file(const char *path, const PPAuditOptions *o, PPCache *cache,
             pp_decode_close(&d);
         }
     }
+    /* Decode-integrity gate: fully decode and measure level so corrupt,
+     * header-only and silent files can be failed. */
+    {
+        float *mono = NULL; int64_t nb = 0; int rate = 0;
+        report->have_integrity = true;
+        if (pp_decode_all(path, &mono, &nb, &rate) == 0 && mono && nb > 0) {
+            double acc = 0.0, peak = 0.0;
+            for (int64_t i = 0; i < nb; i++) {
+                double v = mono[i];
+                acc += v * v;
+                double a = v < 0 ? -v : v;
+                if (a > peak) peak = a;
+            }
+            double rms = sqrt(acc / (double)nb);
+            report->decodable = true;
+            report->decoded_samples = nb;
+            report->duration_s = rate > 0 ? (double)nb / rate : 0.0;
+            report->rms_db = rms > 1e-9 ? 20.0 * log10(rms) : -120.0;
+            report->peak_db = peak > 1e-9 ? 20.0 * log10(peak) : -120.0;
+            report->silent = report->rms_db < -50.0;
+        } else {
+            report->decodable = false;
+            report->decoded_samples = 0;
+            report->duration_s = 0.0;
+            report->rms_db = -120.0;
+            report->peak_db = -120.0;
+            report->silent = false;
+        }
+        free(mono);
+    }
     if (o->detect) {
         if (pp_detect_file(path, &report->detect) == 0) report->have_detect = true;
     }

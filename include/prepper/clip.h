@@ -22,6 +22,8 @@ typedef struct PPClipResult {
     int64_t clip_runs;          /* hard-clip runs (>=3 flat samples at >=0.999) */
     int64_t clipped_samples;    /* total hard-clipped samples */
     int64_t longest_run;        /* longest single hard-clip run */
+    int64_t runs_ge6;           /* hard-clip runs of >=6 consecutive samples */
+    double  runs_ge6_per_min;   /* sustained flat-top frequency (events/min) */
     int64_t ceiling_samples;    /* samples on 0.98..0.999 limiter plateaus */
     double  hard_ratio;         /* hard-clipped samples / active samples */
     double  edge_jump_p95;      /* 95th pct of |jump| into/out of hard plateaus */

@@ -39,6 +39,12 @@ typedef struct PPAuditReport {
     PPLoudnessResult loudness;
     PPDriftResult   drift;
     bool            have_decode, have_detect, have_clip, have_loudness, have_drift;
+    /* Decode-integrity gate: corrupt / header-only / silent files fail QC. */
+    bool            have_integrity;
+    bool            decodable;      /* decode succeeded and produced samples */
+    bool            silent;         /* RMS below the silence floor */
+    int64_t         decoded_samples;
+    double          rms_db, peak_db, duration_s;
     char            flags[256]; /* semicolon-separated flag kinds */
 } PPAuditReport;
 

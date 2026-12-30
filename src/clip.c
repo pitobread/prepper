@@ -96,6 +96,7 @@ int pp_clip_mono(const float *mono, int64_t nb, int rate, PPClipResult *out)
                 if (mean_abs >= HARD_FLOOR) {
                     out->clip_runs++;
                     if (run > out->longest_run) out->longest_run = run;
+                    if (run >= 6) out->runs_ge6++;
                     out->clipped_samples += run;
                     for (int64_t k = run_start; k < run_start + run; k++)
                         if (mono[k] > 0) pos_samples++; else neg_samples++;
@@ -123,11 +124,16 @@ int pp_clip_mono(const float *mono, int64_t nb, int rate, PPClipResult *out)
         if (mean_abs >= HARD_FLOOR) {
             out->clip_runs++;
             if (run > out->longest_run) out->longest_run = run;
+            if (run >= 6) out->runs_ge6++;
             out->clipped_samples += run;
         } else out->ceiling_samples += run;
     }
 
     out->hard_ratio = active > 0 ? (double)out->clipped_samples / active : 0.0;
+    if (rate > 0) {
+        double minutes = (double)active / (double)rate / 60.0;
+        out->runs_ge6_per_min = minutes > 0 ? (double)out->runs_ge6 / minutes : 0.0;
+    }
     out->limited = out->ceiling_samples > 0 && out->clip_runs == 0;
     int64_t tot = pos_samples + neg_samples;
     out->asymmetry = tot > 0 ? fabs(pos_samples - neg_samples) / (double)tot : 0.0;

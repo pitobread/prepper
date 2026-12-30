@@ -10,6 +10,7 @@ tests = {
     'beats':   'test_beats.c',
     'drift':   'test_drift.c',
     'cache':   'test_cache.c',
+    'integrity':'test_integrity.c',
 }
 
 foreach name, src : tests

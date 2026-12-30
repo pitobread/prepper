@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 
 static void usage(void)
 {
@@ -67,10 +68,22 @@ static void report_print(const char *path, const PPAuditReport *r, void *opaque)
 static int verdict_of(const PPAuditReport *r)
 {
     int v = 0;
+    /* Integrity gate: corrupt / header-only / silent files always FAIL. */
+    if (r->have_integrity && (!r->decodable || r->silent)) return 2;
     if (r->have_clip) {
-        if (r->clip.clipped_samples > 0) v = 2;
-        else if (r->clip.true_peak_dbtp > 0.0) v = 2;
-        else if (r->clip.limited) v = 1;
+        /* 3-tier clipping policy: loudness alone never fails a track.
+         * FAIL: clipped > 0.05%, or TP > +2.5 dBTP, or sustained flat-tops
+         *       (>=6 consecutive samples) more than 10x per minute.
+         * WARN: clipped 0.01-0.05%, or TP +1.2..+2.5 dBTP, or occasional
+         *       3-5 sample flat-tops, or limiter plateaus (hot master).
+         * PASS: everything else — modern D&B/EDM masters live here. */
+        double pct = r->clip.hard_ratio * 100.0;
+        bool severe = pct > 0.05 || r->clip.true_peak_dbtp > 2.5 ||
+                      r->clip.runs_ge6_per_min > 10.0;
+        bool hot = pct >= 0.01 || r->clip.true_peak_dbtp > 1.2 ||
+                   r->clip.longest_run >= 3 || r->clip.limited;
+        if (severe) v = 2;
+        else if (hot) v = 1;
     }
     if (r->have_detect) {
         if (r->detect.upscale_suspect && v < 1) v = 1;
@@ -94,8 +107,14 @@ static void json_print(const char *path, const PPAuditReport *r, void *opaque)
     double tp = r->have_clip ? r->clip.true_peak_dbtp
               : (r->have_loudness ? r->loudness.true_peak_dbtp : 0.0);
     double lp = r->have_detect ? r->detect.lowpass_hz : 0.0;
+    double lufs = r->have_loudness ? r->loudness.integrated_lufs : 0.0;
+    if (!isfinite(tp)) tp = -200.0;
+    if (!isfinite(lufs)) lufs = -200.0;
     printf("{\"path\":\"%s\",\"verdict\":\"%s\",\"metrics\":{"
            "\"clipped_samples\":%lld,"
+           "\"clipped_pct\":%.4f,"
+           "\"longest_run\":%lld,"
+           "\"runs_ge6_per_min\":%.1f,"
            "\"true_peak_db\":%.2f,"
            "\"spectral_cutoff_hz\":%.0f,"
            "\"suspected_upscale\":%s,"
@@ -103,16 +122,31 @@ static void json_print(const char *path, const PPAuditReport *r, void *opaque)
            "\"bpm\":%.2f,"
            "\"drift_bpm\":%.2f,"
            "\"drift_verdict\":\"%s\","
-           "\"hot\":%s}}\n",
+           "\"hot\":%s,"
+           "\"decodable\":%s,"
+           "\"decoded_samples\":%lld,"
+           "\"duration_s\":%.3f,"
+           "\"rms_db\":%.2f,"
+           "\"peak_db\":%.2f,"
+           "\"silent\":%s}}\n",
            path, verdict_name(v),
            (long long)(r->have_clip ? r->clip.clipped_samples : 0),
+           r->have_clip ? r->clip.hard_ratio * 100.0 : 0.0,
+           (long long)(r->have_clip ? r->clip.longest_run : 0),
+           r->have_clip ? r->clip.runs_ge6_per_min : 0.0,
            tp, lp,
            (r->have_detect && r->detect.upscale_suspect) ? "true" : "false",
-           r->have_loudness ? r->loudness.integrated_lufs : 0.0,
+           lufs,
            r->have_drift ? r->drift.bpm : 0.0,
            r->have_drift ? r->drift.drift_bpm_total : 0.0,
            r->have_drift ? r->drift.verdict : "-",
-           (r->have_clip && r->clip.limited) ? "true" : "false");
+           (r->have_clip && r->clip.limited) ? "true" : "false",
+           (r->have_integrity && r->decodable) ? "true" : "false",
+           (long long)(r->have_integrity ? r->decoded_samples : 0),
+           r->have_integrity ? r->duration_s : 0.0,
+           r->have_integrity ? r->rms_db : -120.0,
+           r->have_integrity ? r->peak_db : -120.0,
+           (r->have_integrity && r->silent) ? "true" : "false");
 }
 
 int main(int argc, char **argv)

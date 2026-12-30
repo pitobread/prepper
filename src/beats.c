@@ -98,10 +98,16 @@ int pp_beats_drift(const PPBeatGrid *g, PPDriftResult *out)
     out->intentional_shifts = shifts;
 
     /* Cumulative phase error: integrate the tempo deviation over the track,
-     * in beats. A deck playing at the median tempo accumulates this. */
+     * in beats, relative to the starting tempo so a ramping grid accumulates
+     * drift instead of cancelling around the median. */
     double phase = 0.0;
-    for (int i = 0; i < n; i++)
-        phase += (bpm[i] - out->bpm) / out->bpm * (t[i + 1 > n ? n : i + 1] - t[i]);
+    double ref = n > 0 && bpm[0] > 1e-6 ? bpm[0] : out->bpm;
+    for (int i = 0; i < n; i++) {
+        /* interval length straight from the grid: t[] holds only n midpoints,
+         * so indexing t[i+1] on the last interval read one past the array. */
+        double dt = g->times[i + 1] - g->times[i];
+        phase += (bpm[i] - ref) / ref * dt;
+    }
     out->phase_error_beats = phase;
 
     /* Localised excursion: per-interval deviation from the detrended base,
