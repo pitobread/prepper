@@ -62,6 +62,14 @@ static void report_print(const char *path, const PPAuditReport *r, void *opaque)
     if (r->flags[0]) printf("  flags: %s\n", r->flags);
 }
 
+/* Clipping verdict thresholds (mirrored in qc_bridge.py). */
+#define WARN_TP_MAX   4.5    /* dBTP ceiling before FAIL */
+#define WARN_CLIP_PCT 0.10   /* clipped-percent ceiling before FAIL */
+#define FAIL_FLAT_RUN 12     /* flat samples that auto-quarantine */
+#define CLIPPED_FLOOR 1000   /* clipped samples before flat-run gates apply */
+#define RUN6_FAIL     2.5    /* runs_ge6_per_min above this FAILs */
+#define RUN6_WARN     0.5    /* runs_ge6_per_min in [0.5, 2.5] WARNs */
+
 /* Verdict rank: 0 PASS, 1 WARN, 2 FAIL. FAIL on real clipping or over-0dBTP
  * peak; WARN on limited/hot, upscale suspect, a hard spectral cutoff, or an
  * unstable beat grid. */
@@ -71,19 +79,29 @@ static int verdict_of(const PPAuditReport *r)
     /* Integrity gate: corrupt / header-only / silent files always FAIL. */
     if (r->have_integrity && (!r->decodable || r->silent)) return 2;
     if (r->have_clip) {
-        /* 3-tier clipping policy: loudness alone never fails a track.
-         * FAIL: clipped > 0.05%, or TP > +2.5 dBTP, or sustained flat-tops
-         *       (>=6 consecutive samples) more than 10x per minute.
-         * WARN: clipped 0.01-0.05%, or TP +1.2..+2.5 dBTP, or occasional
-         *       3-5 sample flat-tops, or limiter plateaus (hot master).
-         * PASS: everything else — modern D&B/EDM masters live here. */
+        /* Clipping policy (mirrored in qc_bridge.py):
+         *   WARN_TP_MAX 4.5 dBTP, WARN_CLIP_PCT 0.10%, FAIL_FLAT_RUN 12,
+         *   runs_ge6_per_min FAIL > 2.5 / WARN 0.5-2.5.
+         * Flat-run and run-rate gates only apply once CLIPPED_FLOOR (1000)
+         * clipped samples are present, so sparse flat-tops stay WARN/HOT.
+         * Sanity floor: a run-rate FAIL with <500 samples and <0.05% clip
+         * downgrades to WARN. */
         double pct = r->clip.hard_ratio * 100.0;
-        bool severe = pct > 0.05 || r->clip.true_peak_dbtp > 2.5 ||
-                      r->clip.runs_ge6_per_min > 10.0;
-        bool hot = pct >= 0.01 || r->clip.true_peak_dbtp > 1.2 ||
-                   r->clip.longest_run >= 3 || r->clip.limited;
-        if (severe) v = 2;
-        else if (hot) v = 1;
+        double tp = r->clip.true_peak_dbtp;
+        int64_t cs = r->clip.clipped_samples, lr = r->clip.longest_run;
+        double r6 = r->clip.runs_ge6_per_min;
+        bool fail = false, warn = false, fail_r6 = false;
+        if (pct > WARN_CLIP_PCT) fail = true;
+        if (tp > WARN_TP_MAX) fail = true;
+        if (cs >= CLIPPED_FLOOR) {
+            if (lr >= FAIL_FLAT_RUN) fail = true; else if (lr >= 6) warn = true;
+            if (r6 > RUN6_FAIL) { fail = true; fail_r6 = true; }
+            else if (r6 >= RUN6_WARN) warn = true;
+        }
+        /* Sanity floor only downgrades a run-rate FAIL, never tp/pct/flat. */
+        if (fail && fail_r6 && cs < 500 && pct < 0.05) { fail = false; warn = true; }
+        if (fail) v = 2;
+        else if (warn || r->clip.limited || cs > 0) v = 1;
     }
     if (r->have_detect) {
         if (r->detect.upscale_suspect && v < 1) v = 1;
